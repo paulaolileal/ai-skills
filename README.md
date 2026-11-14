@@ -14,6 +14,7 @@ These skills started as always-on rules in a personal global `CLAUDE.md`. Rules 
 | [`ai-knowledge-docs`](ai-knowledge-docs/SKILL.md) | Maintains the `docs/ai-knowledges/` knowledge base: one short, focused doc per subtopic. |
 | [`reusable-scripts`](reusable-scripts/SKILL.md) | Decides whether a one-off utility script should be kept in `scripts/` and registered, instead of discarded. |
 | [`changelog-keeper`](changelog-keeper/SKILL.md) | Creates and maintains `CHANGELOG.md` in Keep a Changelog format, with a deterministic rollover script run before every commit. |
+| [`agent-board-using-card`](agent-board-using-card/SKILL.md) | Uses Agent Board's structured card fields (`prerequisiteCardId`, `prototypeFirst`, `priority`, `labels`, `packageName`, etc.) instead of writing that information as free text in `title`/`instructions`. |
 
 Each skill is self-contained: a `SKILL.md` with its trigger description and instructions, plus any bundled `scripts/` it needs.
 

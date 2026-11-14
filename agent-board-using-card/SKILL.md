@@ -1,0 +1,147 @@
+---
+name: agent-board-using-card
+description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, or grouping cards under the same feature/delivery.
+---
+
+# Agent Board — Using Card Fields
+
+The Agent Board card schema (`create_card`/`update_card`) has dedicated fields for dependency, prototyping, priority, type tags, grouping, planning, file references and assignment. Writing any of that information as free text inside `title` or `instructions` instead of using the field makes it invisible to the board UI (no chip, no link, no gating) and unreliable for other agents/humans reading the card later. `instructions` is the agent's execution prompt — what to DO — never a place to record decisions, categorization, or status.
+
+## Before creating or editing a card
+
+Call these first so you reuse what the project already has instead of creating near-duplicates:
+
+- `list_labels` — reuse an existing type/category chip name (e.g. `bug`, `ui`, `performance`) instead of creating `"UI"` next to an existing `"ui"`.
+- `list_packages` — reuse an existing delivery package name instead of creating a near-duplicate for the same feature.
+- `list_project_members` — get a valid `assignedUserId` before assigning a card to someone.
+
+## Field-by-field
+
+### `prerequisiteCardId` — dependency between cards
+
+Use this to chain a card that must wait for another card to reach `fim` first. Never describe the dependency in `title`/`instructions` (e.g. "pré-requisito: card X", "só começar depois do card Y").
+
+```json
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Implement payment webhook handler",
+  "instructions": "Implement the webhook handler described in the API contract.",
+  "prerequisiteCardId": "a1b2c3d4-...."
+})
+```
+
+To remove a prerequisite on an existing backlog card, pass `prerequisiteCardId: null` via `update_card`.
+
+### `prototypeFirst` — visual prototype gate
+
+Set this to `true` when the card requires a visual-only prototype (published via `publish_prototype`) approved by a human before real implementation starts. Never write "prototipar antes" / "needs a prototype first" inside `instructions` — that text doesn't gate anything; the field does.
+
+```json
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Redesign the onboarding flow",
+  "instructions": "Build the onboarding flow described in the Figma brief.",
+  "prototypeFirst": true
+})
+```
+
+### `priority` — urgency
+
+One of `baixo`, `medio`, `alto`, `urgente`. Always use the field — never prefix the title with `[URGENTE]` or similar. Works in any column except `fim`.
+
+```json
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Fix checkout crash on empty cart",
+  "instructions": "Reproduce and fix the crash described in the attached stack trace.",
+  "priority": "urgente"
+})
+```
+
+### `labels` — type/category tags
+
+Free-text tags like `bug`, `ui`, `performance`. Call `list_labels` first to reuse an existing name instead of creating a near-duplicate. Works in any column except `fim`.
+
+```json
+list_labels({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
+// -> reuse "bug" if it already exists instead of creating "Bug"
+
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Fix checkout crash on empty cart",
+  "instructions": "Reproduce and fix the crash described in the attached stack trace.",
+  "labels": ["bug", "performance"]
+})
+```
+
+### `packageName` — grouping cards from the same delivery
+
+Groups several cards under the same feature/delivery ("pacote de entrega"), shown on the board as a shared box around that column's cards. Call `list_packages` first to reuse an existing name instead of a near-duplicate.
+
+```json
+list_packages({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
+// -> reuse "Checkout revamp" if it already exists
+
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Add new payment method selector",
+  "instructions": "Implement the payment method selector per the attached mockup.",
+  "packageName": "Checkout revamp"
+})
+```
+
+### `planFirst`, `fileReferences`, `assignedUserId`
+
+- `planFirst: true` — require a plan before execution starts, instead of writing "planeje antes de implementar" in `instructions`.
+- `fileReferences` — list the relevant file paths as an array, instead of describing "veja o arquivo X" in prose.
+- `assignedUserId` — get a valid id from `list_project_members` first, then assign directly; don't write the assignee's name in the title/instructions.
+
+```json
+list_project_members({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
+// -> pick a valid user id
+
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "title": "Refactor auth middleware",
+  "instructions": "Refactor the auth middleware to remove the deprecated session store.",
+  "planFirst": true,
+  "fileReferences": ["apps/web/api/_lib/auth.ts"],
+  "assignedUserId": "<id-from-list_project_members>"
+})
+```
+
+### `instructions` is the execution prompt, not a record
+
+`instructions` says what the agent session must DO. It is never the place for:
+
+- Decisions or categorization ("este card é de tipo bug, prioridade alta") — those go in `priority`/`labels` above.
+- Dependency notes ("depende do card X") — that's `prerequisiteCardId`.
+- Status, findings, or a post-work summary — those go in `add_card_comment`, posted after the work, never written into `instructions` before or after the fact.
+
+```json
+add_card_comment({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "cardId": "d10146e6-4b7c-428b-99d7-1c6b225310da",
+  "body": "Root cause: the session store was reading a stale cookie name. Fixed and added a regression test."
+})
+```
+
+## `update_card` constraints
+
+- `update_card` only works while the card sits in `backlog`. Once it moves past backlog, `title`/`instructions`/`fileReferences`/`prototypeFirst`/`assignedUserId`/`prerequisiteCardId` can no longer be edited through it.
+- `priority` and `labels`, however, are set through the separate `set_card_priority`/`add_card_label` (and `remove_card_label`) tools, which work in **any column except `fim`** — not just in backlog. `set_card_package` behaves the same way.
+- A card in `fim` is fully read-only: none of the above tools can change it anymore.
+
+## Quick reference: field vs. free text
+
+| Information | Dedicated field | Never write this in `title`/`instructions` |
+| --- | --- | --- |
+| Card B must wait for card A | `prerequisiteCardId` | "pré-requisito: card A" |
+| Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
+| Urgency | `priority` | "[URGENTE]" in the title |
+| Type/category | `labels` | "tipo: bug" in the instructions |
+| Same feature/delivery grouping | `packageName` | "faz parte da entrega X" |
+| Requires a plan before execution | `planFirst: true` | "planeje antes de começar" |
+| Relevant files | `fileReferences` | "veja o arquivo Y" in prose |
+| Assignee | `assignedUserId` | the person's name in the title |
+| Findings / status / solution | `add_card_comment` (after the work) | writing results back into `instructions` |
