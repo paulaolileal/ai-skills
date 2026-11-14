@@ -16,6 +16,7 @@ These skills started as always-on rules in a personal global `CLAUDE.md`. Rules 
 | [`changelog-keeper`](changelog-keeper/SKILL.md) | Creates and maintains `CHANGELOG.md` in Keep a Changelog format, with a deterministic rollover script run before every commit. |
 | [`agent-board-using-card`](agent-board-using-card/SKILL.md) | Uses Agent Board's structured card fields (`prerequisiteCardId`, `prototypeFirst`, `priority`, `labels`, `packageName`, etc.) instead of writing that information as free text in `title`/`instructions`. |
 | [`agent-board-mcp-essentials`](agent-board-mcp-essentials/SKILL.md) | Baseline habits for a card session with Agent Board MCP tools: use the known `cardId`/`projectId` directly, split oversized tasks into subcards, register human-only steps via `add_manual_actions`, post a final summary via `add_card_comment`, and check for an approved command template before running a repeated shell command. |
+| [`agent-board-workflows`](agent-board-workflows/SKILL.md) | Recognizes when a recurring, multi-step automation with human decision points belongs in an Agent Board visual workflow (`create_workflow`) instead of a one-off card; checks for an existing workflow before creating/patching one; pauses for real human decisions via `ask_workflow_question`; links workflows to a project for manual triggering. |
 
 Each skill is self-contained: a `SKILL.md` with its trigger description and instructions, plus any bundled `scripts/` it needs.
 
