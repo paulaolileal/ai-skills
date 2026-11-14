@@ -58,7 +58,7 @@ Declare every `{{arg:NAME}}` slot used in `argv` inside `argsSchema` — a slot 
 
 **Prefer `{{secret_env:NAME}}` over `{{secret:NAME}}`** whenever the script can read an environment variable instead of a CLI argument — it's strictly safer and costs nothing. Only use `{{secret:NAME}}` when the value genuinely must be a positional/flag argument (e.g. a flag that only accepts the token inline). `{{secret_env:NAME}}` must be its own `argv` element — never embedded inside a longer string like `"--key={{secret_env:NAME}}"` — or the proposal is rejected at validation time.
 
-**Never interpolate a secret's value directly into the command text yourself.** The whole design exists so the agent proposing or invoking a template never sees the plaintext — writing the actual value into `argv` instead of a `{{secret:NAME}}`/`{{secret_env:NAME}}` placeholder defeats that, even if you happen to know the value from elsewhere in the conversation.
+**Never interpolate a secret's value directly into the command text yourself.** The whole design exists so the agent proposing or invoking a template never sees the plaintext — writing the actual value into `argv` instead of a `{{secret:NAME}}`/`{{secret_env:NAME}}` placeholder defeats that, even if you happen to know the value from elsewhere in the conversation. See [`agent-board-secrets`](../agent-board-secrets/SKILL.md) for how the secret referenced by `NAME` gets created/rotated/removed in the first place.
 
 ```json
 create_project_command({
