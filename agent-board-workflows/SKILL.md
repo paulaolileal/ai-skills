@@ -50,11 +50,11 @@ list_workflows({})
 `update_workflow` replaces fields you pass — it is not a diff/merge against the stored graph. Never construct a patch from memory or from what you assume the graph looks like. Always call `get_workflow` immediately before `update_workflow` to see the current `graph` (and `trigger_type`, which `update_workflow` cannot change — see below), then build the new graph as a full edit of that result.
 
 ```json
-get_workflow({ "id": "3441c8fd-dd93-4b5a-a43b-c46dbb555441" })
+get_workflow({ "workflowId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441" })
 // -> read the current graph, then add/modify nodes on top of it
 
 update_workflow({
-  "id": "3441c8fd-dd93-4b5a-a43b-c46dbb555441",
+  "workflowId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441",
   "graph": { /* the full graph, including the unchanged parts */ }
 })
 ```
