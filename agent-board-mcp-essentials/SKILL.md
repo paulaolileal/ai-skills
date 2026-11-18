@@ -35,6 +35,10 @@ Before ending the session, post a short comment on the card (`add_card_comment`)
 
 Never write that summary into `instructions` instead. `instructions` is the card's execution prompt (what the agent must DO), not a log of what happened — see [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for why mixing status/findings into `instructions` makes that information invisible to the board UI and to anyone reading the card after you.
 
+## Finished your own card's work → post the summary and stop, never `move_card` on it
+
+Once your work on the current card is done, posting the `add_card_comment` summary above is the end of your job — do not also call `move_card` to advance the very card whose session you are running. Moving a card past its current column is a human's call (board UI) or a workflow's (its "move" node, which runs outside your session) — never the executing agent's own decision, even when the move would technically succeed. Calling `move_card` on a *different* card (e.g. one you're orchestrating as part of a workflow/delegate step) is fine; it's only your own card that's off-limits.
+
 ## About to run a repeated shell command → check for an approved template first
 
 Before running a shell command that's likely to recur (a migration, a deploy, a seed/maintenance script, anything you'd otherwise reach for `run_project_command`'s shell equivalent to do by hand) — or before proposing a brand-new command template — call `list_project_commands` and `list_user_commands` first. These list every command template already proposed or approved for this project (plus the project owner's personal catalog linked to it), without filtering out pending ones, specifically so you can avoid proposing a near-duplicate of something that already exists.
@@ -66,4 +70,5 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Work is done | `add_card_comment` with a short summary | Writing the summary into `instructions` |
+| Your own card's work is done | Post the summary and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches | Running the raw shell command, or proposing a near-duplicate template |
