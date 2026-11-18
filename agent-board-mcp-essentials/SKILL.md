@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions, posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, finishing a card's work, or being about to run a migration/deploy/maintenance command.
+description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, or being about to run a migration/deploy/maintenance command.
 ---
 
 # Agent Board MCP — Essentials
@@ -26,6 +26,8 @@ See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full 
 Whenever part of the delivery requires a human to act — rotate a secret, approve something in a third-party dashboard, click through a manual step in an external console, delete a resource by hand, anything outside what your tools can reach — register each one with `add_manual_actions`.
 
 Do this even if you also mention it in your final message. `add_manual_actions` is the only place the project's humans will **reliably** see a pending manual step: a card can be resumed, reviewed, or handed off long after your final message scrolled out of view, but the manual-actions list stays attached to the card itself.
+
+If you worded an item wrong, or later realize it's unnecessary or a duplicate, fix it in place instead of leaving the bad item there: `update_manual_action(cardId, actionId, text)` edits its text (this preserves its `done`/`doneAt` state and position — deleting and re-adding would lose both), and `remove_manual_action(cardId, actionId)` deletes it entirely. Get `actionId` from the `manualActions` array `get_card`/`get_current_context` return. Never use `remove_manual_action` to mark a step as handled — checking an item off is a human action done in the UI, not something an agent tool does.
 
 ## Before finishing → post a summary via `add_card_comment`, never inside `instructions`
 
@@ -62,5 +64,6 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | Need this card's/project's id | Use the id already in the opening message | Call `get_current_context` or read an env var to resolve it |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
+| A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Work is done | `add_card_comment` with a short summary | Writing the summary into `instructions` |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches | Running the raw shell command, or proposing a near-duplicate template |
