@@ -1,11 +1,21 @@
 ---
 name: agent-board-workflows
-description: This skill should be used whenever Agent Board MCP's visual-workflow tools are available (`list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `list_project_workflows`, `link_workflow_to_project`, `ask_workflow_question`). Covers recognizing when a recurring, multi-step automation with possible human decision points belongs in a workflow graph instead of a one-off card or a manual sequence of steps; checking for an existing workflow before creating a near-duplicate; reading the current graph before patching it; pausing for a real human decision instead of guessing; and linking a workflow to a project so it becomes available for manual triggering. Triggers include designing a recurring automation, noticing the same multi-step playbook keeps getting repeated by hand, needing a human approval mid-automation, or wanting a workflow usable from a project's board.
+description: This skill should be used whenever Agent Board MCP's visual-workflow authoring tools are available (`list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `list_project_workflows`, `link_workflow_to_project`). Covers recognizing when a recurring, multi-step automation belongs in a workflow graph instead of a one-off card or a manual sequence of steps; checking for an existing workflow before creating a near-duplicate; reading the current graph before patching it; and linking a workflow to a project so it becomes available for manual triggering. Workflows run fully autonomously — there is no node that pauses waiting for a human; a genuine doubt becomes a card for a human to pick up later instead. Triggers include designing a recurring automation, noticing the same multi-step playbook keeps getting repeated by hand, or wanting a workflow usable from a project's board.
 ---
 
 # Agent Board — Visual Workflows
 
-A workflow is a graph (`start`/`end`/`investigate`/`condition`/`act`/`create`/`move`/`cancel`/`label`/`ask` nodes) that gets compiled into a numbered runbook and handed to an agent session the same way a card's `instructions` would be. The agent session navigates that runbook with its own judgment, calling the right board tools at the right points — the platform never orchestrates nodes as a state machine. This skill covers the authoring tools only (`list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `list_project_workflows`, `link_workflow_to_project`, `ask_workflow_question`); turning automation on (`enabled`, concrete `trigger_config`, the schedule window) is always a manual step a human does through the UI, never through these tools.
+A workflow is a graph (`start`/`end`/`investigate`/`condition`/`check`/`classify`/`decide`/`apply`/
+`delegate`/`move`/`create`/`cancel`/`label`/`foreach` nodes) that a durable engine interprets node
+by node for real — it is not compiled into text and handed to a free-running agent session the way
+a card's `instructions` is. A mechanical node (`move`/`create`/`cancel`/`label`/`apply`) is a direct
+tool call, zero LLM; a judgment node (`investigate`/`condition`/`classify`/`decide`/`delegate`'s own
+fallback/`foreach`'s enumeration) opens a short-lived decision session that reports back via
+`report_workflow_step_result` and nothing else — it never gets to freely navigate the rest of the
+graph itself. This skill covers the authoring tools only (`list_workflows`, `get_workflow`,
+`create_workflow`, `update_workflow`, `list_project_workflows`, `link_workflow_to_project`); turning
+automation on (`enabled`, concrete `trigger_config`, the schedule window) is always a manual step a
+human does through the UI, never through these tools.
 
 ## When a workflow is the right shape
 
@@ -13,9 +23,17 @@ Reach for `create_workflow` when the task has **all** of these traits — not ju
 
 - It is expected to **recur** under the same trigger (a label attached, a schedule) rather than happen once.
 - It has **multiple steps with branching**, not a flat checklist — a `condition` node deciding between two different continuations.
-- It can hit a point where only a **human can decide** ("is this actually a bug?", "should we proceed with this change?") — that's an `ask` node, not something to resolve by guessing.
 
-A one-off task, or a sequence with no real branching and no human decision point, stays a plain card or a direct sequence of tool calls — wrapping it in a workflow graph adds authoring and compilation overhead for no benefit. See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for structuring a one-off card correctly instead.
+A one-off task, or a sequence with no real branching, stays a plain card or a direct sequence of tool calls — wrapping it in a workflow graph adds authoring and compilation overhead for no benefit. See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for structuring a one-off card correctly instead.
+
+## No node pauses for a human — a genuine doubt becomes a card instead
+
+There is no "ask" node and no tool to pause a workflow execution waiting for a human's answer — a
+workflow is meant to run fully autonomously. Never design a graph around a point where "a human
+decides X" unless X is really a routine branch, which belongs in a `condition` node (resolved by
+the decision step's own judgment, not a person). When a step is genuinely unsure in a way no
+`condition` can capture, the right shape is a `create`/`delegate` node that opens a card describing
+the situation for a human to pick up on their own time — never a node that blocks the run.
 
 ## Before creating → check for an existing workflow first
 
@@ -49,9 +67,10 @@ Unlike the visual editor (which allows saving a work-in-progress, invalid graph)
 
 Compilation requires:
 - Exactly one `start` node; every non-`end` node needs at least one outgoing edge.
-- A `condition` node needs **exactly** one outgoing edge with `sourceHandle: "yes"` and one with `sourceHandle: "no"` — every other node type gets at most one outgoing edge.
+- A `condition` node needs exactly one outgoing edge per branch (a plain yes/no is the 2-branch case) — every other node type gets at most one outgoing edge.
 - No dangling edges (both ends must reference real nodes) and no node unreachable from `start`.
 - Each node's `data` must carry the field its type requires (below) — a missing field fails compilation just like a structural error.
+- Every `foreach` region must reach a `delegate`, `apply`, or `cancel` node before any `end` — a per-item path that only reasons/classifies and never acts on the item is a compile error.
 
 ### `data` contract per node type
 
@@ -59,24 +78,16 @@ Compilation requires:
 | --- | --- | --- |
 | `start`, `end`, `cancel` | none | `cancel` always compiles to the fixed sequence: label "Cancelado" + move to "fim" (same as the card's "Archive" button) |
 | `investigate` | `{ description }` | free reasoning, never modifies anything |
-| `act` | `{ description }` | blocking: delegates to a real card (new or reused) and waits for it to reach "deploy" via `wait_for_card_completion` — never implemented inline by the workflow session itself |
-| `create` | `{ description }` | fire-and-forget: compiles to `create_card`, does not wait |
+| `check` | `{ description, query }` | deterministic board query (e.g. `list_cards` filtered by column/label), zero LLM |
+| `classify` | `{ description, categories, model? }` | one cheap LLM call producing a category, over a single item or a whole list at once |
+| `decide` | `{ description, model? }` | free reasoning ending in structured output (e.g. a new title/instructions) — never writes anything itself |
+| `apply` | `{ action, staticArgs? }` | a direct tool call (`update_card`/`move_card`/`add_card_label`) using the previous node's structured output, zero LLM |
+| `delegate` | `{ description }` | creates/reuses a real card, moves it to "desenvolvimento", and waits natively until it reaches "deploy" (or is cancelled) — the only node that causes real code to be written |
+| `foreach` | `{ description }` | enumerates a runtime list and fans out to each item's own walk of the subgraph rooted at its one outgoing edge |
 | `move` | `{ targetColumn }` | compiles to `move_card` |
+| `create` | `{ description }` | fire-and-forget: compiles to `create_card`, does not wait |
 | `label` | `{ labelName }` | compiles to `add_card_label` — use a label that already exists in the target project (check with `list_labels`, see [`agent-board-using-card`](../agent-board-using-card/SKILL.md)) |
-| `condition` | `{ description }` | write as an **affirmative statement** ("the bug is confirmed"), never as a question — the compiler interpolates it literally into "If {description}, ..." |
-| `ask` | `{ question }` | see below |
-
-## A step needs a human decision → `ask`/`ask_workflow_question`, never guess
-
-When a workflow node reaches a point that genuinely requires human judgment — not something the agent can resolve from code/context alone — model it as an `ask` node at authoring time, and at execution time call `ask_workflow_question` to pause for real rather than picking an answer yourself. This is a true session pause/resume (distinct from `card_manual_actions`, which is for post-delivery steps and never pauses a session — see [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for that distinction). Only use it for a decision that actually needs a human; routine branching belongs in a `condition` node instead.
-
-```json
-ask_workflow_question({
-  "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441",
-  "question": "This change touches billing logic — proceed with the deploy, or hold for manual review?"
-})
-// -> stop the turn here; the session resumes once a human answers
-```
+| `condition` | `{ branches }` (or legacy `{ description }` for a 2-branch yes/no) | each branch label is an **affirmative statement** ("the bug is confirmed"), never a question |
 
 ## Making a workflow available for manual triggering → `link_workflow_to_project` / `list_project_workflows`
 
@@ -100,10 +111,10 @@ Linking alone already unlocks manual triggering ("Disparar agora") for a project
 
 | Situation | Do this | Not this |
 | --- | --- | --- |
-| Recurring multi-step automation with branching/human decisions | Model it as a workflow (`create_workflow`) | A one-off card or a hand-rolled sequence of tool calls repeated each time |
+| Recurring multi-step automation with branching | Model it as a workflow (`create_workflow`) | A one-off card or a hand-rolled sequence of tool calls repeated each time |
 | About to author a new workflow | `list_workflows` first, reuse/`update_workflow` a close match | Creating a near-duplicate workflow |
 | About to patch a workflow | `get_workflow` first, edit the full graph | Guessing the current graph / sending a partial patch |
 | Need to change trigger type | Create a new workflow | Expecting `update_workflow` to change it |
-| A step needs real human judgment | `ask` node + `ask_workflow_question` at run time | Guessing the answer, or using `card_manual_actions` |
+| A step is genuinely unsure | `create`/`delegate` a card describing the doubt for a human | Modeling it as a node that pauses the run waiting for an answer |
 | Want a workflow triggerable from a project | `list_project_workflows` then `link_workflow_to_project` | Assuming linking also turns on automation |
 | Automation (schedule/event) actually needs to run | `add_manual_actions` noting a human must enable it in the UI | Assuming the toggle got flipped because the link exists |
