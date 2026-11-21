@@ -128,7 +128,7 @@ add_card_comment({
 
 ## `update_card` constraints
 
-- `update_card` only works while the card sits in `backlog`. Once it moves past backlog, `title`/`instructions`/`fileReferences`/`prototypeFirst`/`assignedUserId`/`prerequisiteCardId` can no longer be edited through it.
+- `update_card` only works while the card sits in `backlog`, with one exception: `title` can also be changed in any later column except `fim`. Once the card moves past backlog, `instructions`/`fileReferences`/`prototypeFirst`/`assignedUserId`/`prerequisiteCardId` can no longer be edited through it.
 - `priority` and `labels`, however, are set through the separate `set_card_priority`/`add_card_label` (and `remove_card_label`) tools, which work in **any column except `fim`** — not just in backlog. `set_card_package` behaves the same way.
 - A card in `fim` is fully read-only: none of the above tools can change it anymore.
 
