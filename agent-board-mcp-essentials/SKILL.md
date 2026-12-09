@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), routing infrastructure work to the dedicated "VPS" project instead of a manual action, posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, noticing a step is actually infrastructure/server work, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, or being about to run a migration/deploy/maintenance command.
+description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, or being about to run a migration/deploy/maintenance command.
 ---
 
 # Agent Board MCP — Essentials
@@ -28,12 +28,6 @@ Whenever part of the delivery requires a human to act — rotate a secret, appro
 Do this even if you also mention it in your final message. `add_manual_actions` is the only place the project's humans will **reliably** see a pending manual step: a card can be resumed, reviewed, or handed off long after your final message scrolled out of view, but the manual-actions list stays attached to the card itself.
 
 If you worded an item wrong, or later realize it's unnecessary or a duplicate, fix it in place instead of leaving the bad item there: `update_manual_action(cardId, actionId, text)` edits its text (this preserves its `done`/`doneAt` state and position — deleting and re-adding would lose both), and `remove_manual_action(cardId, actionId)` deletes it entirely. Get `actionId` from the `manualActions` array `get_card`/`get_current_context` return. Never use `remove_manual_action` to mark a step as handled — checking an item off is a human action done in the UI, not something an agent tool does.
-
-## The step is actually infrastructure/server work → a card on the "VPS" project, never `add_manual_actions`
-
-Before registering something with `add_manual_actions`, check whether it's really infrastructure work — provisioning, DNS, opening a port, server/VPS configuration, anything that belongs to the server itself rather than to this project's codebase. That kind of work is not a manual step for a human to click through by hand; it's its own task that belongs on the dedicated "VPS" project board, where it can be picked up (by a human or another agent session) like any other card.
-
-Call `list_projects`, find the project literally named "VPS", and `create_card` there describing the infra task — do not add it as a manual action on the current card, and do not do it yourself against a server you have no access to. If no project named "VPS" exists, fall back to `add_manual_actions` on the current card instead, so the step isn't lost.
 
 ## Before finishing → post a summary via `add_card_comment`, never inside `instructions`
 
@@ -74,7 +68,6 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | Need this card's/project's id | Use the id already in the opening message | Call `get_current_context` or read an env var to resolve it |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
-| A step is infrastructure/server work | `create_card` on the "VPS" project | `add_manual_actions` on the current card |
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Work is done | `add_card_comment` with a short summary | Writing the summary into `instructions` |
 | Your own card's work is done | Post the summary and stop | Calling `move_card` on your own card |
