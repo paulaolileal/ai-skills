@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, or being about to run a migration/deploy/maintenance command.
+description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available — and it also applies to any other session (e.g. a plain terminal not tied to a card) that has these same MCP tools and needs to act on a card, since cardId in the card tools is always an explicit target, not a requirement to be "inside" a card session. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, being about to run a migration/deploy/maintenance command, or acting on a card's tools from a session that isn't itself running that card.
 ---
 
 # Agent Board MCP — Essentials
@@ -14,6 +14,12 @@ The card session's opening instructions embed this card's `cardId` and its `proj
 This isn't just an optimization: there is no shell-variable expansion available to resolve an id indirection. MCP tool calls are structured JSON, not a shell — a reminder that says "look up `$AGENT_BOARD_SESSION_ID`" would require first running a shell command to read the variable, then manually copying that value into the next tool call. That doesn't happen reliably in practice, so don't rely on it: treat the ids in the opening message as the source of truth for the whole session.
 
 `get_current_context` still has a real use: a **resumed** session (reconnection after a runner restart, a card paused for a long time, resuming after hitting a usage limit) never receives a fresh opening message, so it's the only way such a session finds out about state that changed after it started — e.g. a command template approved after the conversation began. Use it there, not as a substitute for the ids you already have.
+
+## `cardId` in card tools is always an explicit target, never "the current session"
+
+In `update_card`, `move_card`, `add_card_comment`, `list_card_comments`, `add_manual_actions`, `update_manual_action`/`remove_manual_action`, `apply_prompt_preset`, `set_card_priority`, `add_card_label`/`remove_card_label`, `set_card_package`, `publish_prototype`, and `list_sessions_for_card`, `cardId` is always the explicit target of the operation — which card to affect — never an implicit resolution of "whatever card this session happens to be running". That distinction matters beyond the session that's currently executing a card: **any** session with Agent Board MCP tools available can call these tools against **any** card in the project, whether or not that session is itself running a card. All it needs is the target's `cardId` — its own card's id if it's acting on itself, or whatever `list_cards` returns when the target is a different card.
+
+Don't assume these tools require being "inside" a card session to work. A plain terminal with the MCP tools available — not tied to any card — can look up a card via `list_cards` and then call `update_card`/`add_card_comment`/`move_card`/etc. on it exactly as a card session would.
 
 ## Task too big for one session → split into subcards
 
@@ -66,6 +72,7 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | Situation | Do this | Not this |
 | --- | --- | --- |
 | Need this card's/project's id | Use the id already in the opening message | Call `get_current_context` or read an env var to resolve it |
+| Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
