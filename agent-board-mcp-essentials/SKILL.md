@@ -1,11 +1,11 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available — and it also applies to any other session (e.g. a plain terminal not tied to a card) that has these same MCP tools and needs to act on a card, since cardId in the card tools is always an explicit target, not a requirement to be "inside" a card session. Covers using the already-known cardId/projectId directly, splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, and checking for an approved command template before running a repeated shell command. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, being about to run a migration/deploy/maintenance command, or acting on a card's tools from a session that isn't itself running that card.
+description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available — and it also applies to any other session with these same MCP tools, including a standalone ad-hoc terminal that has a projectId but no cardId at all, since cardId in the card-targeting tools is always an explicit target, not a requirement to be "inside" a card session. Covers using the already-known cardId/projectId directly (and what to do when there is no cardId at all), splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, checking for an approved command template before running a repeated shell command (run_project_command's cardId is now optional too), and reaching for create_project/archive_card/list_runners_for_project. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, being about to run a migration/deploy/maintenance command, acting on a card's tools from a session that isn't itself running that card, or running in a standalone ad-hoc terminal with no card at all.
 ---
 
 # Agent Board MCP — Essentials
 
-Baseline habits for any agent session that has Agent Board MCP tools available while executing a card. The opening message of a card session already states this card's `cardId` and `projectId` literally — this skill tells you what to do with them and with the rest of the Agent Board toolset, so each habit below doesn't have to be re-learned by trial and error.
+Baseline habits for any agent session that has Agent Board MCP tools available, whether it's executing a card or running in a standalone ad-hoc terminal. The opening message of a card session already states this card's `cardId` and `projectId` literally (an ad-hoc terminal's gives it only `projectId`) — this skill tells you what to do with them and with the rest of the Agent Board toolset, so each habit below doesn't have to be re-learned by trial and error.
 
 ## Use the `cardId`/`projectId` you already have — no lookup
 
@@ -14,6 +14,8 @@ The card session's opening instructions embed this card's `cardId` and its `proj
 This isn't just an optimization: there is no shell-variable expansion available to resolve an id indirection. MCP tool calls are structured JSON, not a shell — a reminder that says "look up `$AGENT_BOARD_SESSION_ID`" would require first running a shell command to read the variable, then manually copying that value into the next tool call. That doesn't happen reliably in practice, so don't rely on it: treat the ids in the opening message as the source of truth for the whole session.
 
 `get_current_context` still has a real use: a **resumed** session (reconnection after a runner restart, a card paused for a long time, resuming after hitting a usage limit) never receives a fresh opening message, so it's the only way such a session finds out about state that changed after it started — e.g. a command template approved after the conversation began. Use it there, not as a substitute for the ids you already have.
+
+A **standalone ad-hoc terminal** ("+ Novo terminal" → "claude", not a card session) is a different case again: its opening system prompt gives it this project's `projectId`, but there is genuinely **no `cardId` at all** — it isn't running any card. Don't guess or invent one. When you need to act on a specific card from a session like this, call `list_cards` to find that card's `cardId` first, then pass it explicitly to whichever tool needs a target card — see the next section.
 
 ## `cardId` in card tools is always an explicit target, never "the current session"
 
@@ -49,7 +51,7 @@ Once your work on the current card is done, posting the `add_card_comment` summa
 
 Before running a shell command that's likely to recur (a migration, a deploy, a seed/maintenance script, anything you'd otherwise reach for `run_project_command`'s shell equivalent to do by hand) — or before proposing a brand-new command template — call `list_project_commands` and `list_user_commands` first. These list every command template already proposed or approved for this project (plus the project owner's personal catalog linked to it), without filtering out pending ones, specifically so you can avoid proposing a near-duplicate of something that already exists.
 
-If an equivalent approved template already exists, invoke it with `run_project_command` instead of running the raw shell command yourself or creating a new template:
+If an equivalent approved template already exists, invoke it with `run_project_command` instead of running the raw shell command yourself or creating a new template. `cardId` is **optional**: pass it when you have one, to run the command against that card's own runner; from a card-less session (e.g. a standalone ad-hoc terminal), omit it — the project's default runner is used instead (falling back to its only registered runner if none is marked default, or a clear error if that's still ambiguous or there's no runner at all):
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
@@ -57,7 +59,7 @@ list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
 
 run_project_command({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
-  "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441",
+  "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441", // optional — omit it from a card-less session
   "templateName": "db-migrate",
   "args": { "target": "latest" }
 })
@@ -67,15 +69,24 @@ Why this matters beyond avoiding duplicates: approved templates are how this pro
 
 See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full command-template workflow: invoking with `run_project_command`, the exact `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax, fixing an existing template with `update_project_command`/`update_user_command` instead of proposing a near-duplicate, and the project-command vs. user-command distinction.
 
+## A few other tools worth knowing about
+
+- `create_project` — create a new project directly instead of asking a human to do it through the UI. Validate what the UI validates before calling it: `gitRemoteUrl` is required, and an SSH-only remote needs no `runnerId`.
+- `archive_card` — archives any card (including one created from the UI) in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
+- `list_runners_for_project` — read-only diagnostic listing of a project's runners (online/offline, which one is default). Useful to figure out *why* a card or command isn't running (no default runner, runner offline, ambiguous default) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
+
 ## Quick reference
 
 | Situation | Do this | Not this |
 | --- | --- | --- |
 | Need this card's/project's id | Use the id already in the opening message | Call `get_current_context` or read an env var to resolve it |
+| In a standalone ad-hoc terminal (no card at all) | Use the `projectId` you were given; `list_cards` to find a target card's `cardId` when you need one | Guess or invent a `cardId` |
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Work is done | `add_card_comment` with a short summary | Writing the summary into `instructions` |
 | Your own card's work is done | Post the summary and stop | Calling `move_card` on your own card |
-| About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches | Running the raw shell command, or proposing a near-duplicate template |
+| About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
+| Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
+| Creating a project, or archiving a card | `create_project`, `archive_card` | Asking a human to do it in the UI, or the `add_card_label`+`move_card` archive combo |

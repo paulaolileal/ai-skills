@@ -22,13 +22,15 @@ If an equivalent **approved** template exists, invoke it with `run_project_comma
 
 Before calling `run_project_command`, check the template's `argsSchema` (from `list_project_commands`/`list_user_commands`) to see exactly which `{{arg:NAME}}` slots it declares, then pass a matching value for each one in `args`. `run_project_command` re-checks approval status at call time — it never trusts a status you saw earlier in the conversation — and fails clearly if the template isn't approved or doesn't exist.
 
+`cardId` is **optional**, not a requirement to be inside a card session: pass it when you have one, to run against that card's own runner; omit it (e.g. from a standalone ad-hoc terminal, which has no card at all) and the project's default runner is used instead — falling back to its only registered runner if none is marked default, or a clear error if that's still ambiguous or there's no runner registered (use `list_runners_for_project` to check which).
+
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
 // -> "deploy-staging" is approved, argsSchema: [{ "name": "env" }]
 
 run_project_command({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
-  "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441",
+  "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441", // optional — omit it when there's no card
   "templateName": "deploy-staging",
   "args": { "env": "staging" }
 })
