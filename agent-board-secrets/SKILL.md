@@ -1,17 +1,19 @@
 ---
 name: agent-board-secrets
-description: This skill should be used whenever Agent Board MCP's secret tools are available (`list_project_secrets`, `set_project_secret`, `revoke_project_secret`, `list_shared_secrets`, `set_shared_secret`, `revoke_shared_secret`, `link_shared_secret_to_project`, `unlink_shared_secret_from_project`). Covers never asking a human to paste a secret's value into chat/a card comment and never hardcoding one into code — always storing it via `set_project_secret` (local to one project) or `set_shared_secret` + `link_shared_secret_to_project` (owned by a user, linked across any number of their projects, revoking blocks instead of cascading); checking `list_project_secrets`/`list_shared_secrets` before creating a new one to avoid a duplicate under a slightly different name; referencing a stored secret inside a custom command only via `{{secret_env:NAME}}`, never interpolated into the command text; and revoking/unlinking a secret with `revoke_project_secret`/`revoke_shared_secret`/`unlink_shared_secret_from_project` once it's no longer needed. Triggers include needing an API key/token/credential for a dev server, column action, or custom command; a human mentioning or pasting a secret value in conversation; suspecting a secret might already exist under another name; or a secret/credential becoming obsolete.
+description: This skill should be used whenever Agent Board MCP's secret tools are available (`list_project_secrets`, `set_project_secret`, `propose_project_secret`, `revoke_project_secret`, `list_shared_secrets`, `set_shared_secret`, `revoke_shared_secret`, `link_shared_secret_to_project`, `unlink_shared_secret_from_project`). Covers never asking a human to paste a secret's value into chat/a card comment and never hardcoding one into code — always storing it via `set_project_secret` (local to one project) or `set_shared_secret` + `link_shared_secret_to_project` (owned by a user, linked across any number of their projects, revoking blocks instead of cascading); registering a secret that doesn't have a value yet via `propose_project_secret` (e.g. after `start_live_preview` returns `missing_secrets`) and letting a human fill in the real value from the Secrets tab instead of asking for it in chat; checking `list_project_secrets`/`list_shared_secrets` before creating a new one to avoid a duplicate under a slightly different name; referencing a stored secret inside a custom command only via `{{secret_env:NAME}}`, never interpolated into the command text; and revoking/unlinking a secret with `revoke_project_secret`/`revoke_shared_secret`/`unlink_shared_secret_from_project` once it's no longer needed. Triggers include needing an API key/token/credential for a dev server preview, column action, or custom command; `start_live_preview` reporting a missing secret; a human mentioning or pasting a secret value in conversation; suspecting a secret might already exist under another name; or a secret/credential becoming obsolete.
 ---
 
 # Agent Board — Secrets
 
 Agent Board stores secret values encrypted (Supabase Vault) and resolves them **only inside the
-runner**, right before it spawns the project's dev server (column "revisao") or a column action
-(build/test/deploy/etc). No MCP tool — not `list_project_secrets`, not even `set_project_secret`
-right after you set the value — ever returns a secret's plaintext. The Claude Code CLI session
-itself (this session) never receives resolved secrets automatically either; only those two
-runner-controlled spawns do. That design only holds if the agent never becomes a second place
-where the plaintext lives — which is the point of every rule below.
+runner**, right before it spawns a dev server preview (via `start_live_preview` — see
+[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md), there is no "revisao"
+column anymore) or a column action (build/test/deploy/etc). No MCP tool — not
+`list_project_secrets`, not even `set_project_secret` right after you set the value — ever returns
+a secret's plaintext. The Claude Code CLI session itself (this session) never receives resolved
+secrets automatically either; only those runner-controlled spawns do. That design only holds if
+the agent never becomes a second place where the plaintext lives — which is the point of every
+rule below.
 
 ## Never ask for it in chat, never hardcode it in code
 
@@ -114,12 +116,27 @@ Never build the equivalent command yourself with the plaintext typed inline, eve
 know the value from earlier in the conversation — that defeats the entire reason this placeholder
 exists.
 
+## A secret that doesn't exist yet → `propose_project_secret`, never the value in chat
+
+`start_live_preview`'s `requiredSecrets` can name an env var that doesn't exist in the vault at
+all yet. When that happens, `start_live_preview` returns `{ "status": "missing_secrets", "names":
+[...] }` instead of guessing or spawning anyway — see
+[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full
+`start_live_preview` flow. Your response is `propose_project_secret(projectId, name, description?)`
+for each missing name, **not** `set_project_secret`: you're registering that the secret must exist
+(`isPending: true` in `list_project_secrets`), not supplying a value, which you don't have and must
+never ask a human for in chat. Follow it with `add_manual_actions` pointing the human at the
+project's Secrets tab to fill in the real value — `resolve_project_secrets` never hands a pending
+secret's (empty) value to anything, so a dev server never starts with a blank env var in its
+place. Once a human sets the real value, the pending state clears on its own and the next
+`start_live_preview` call succeeds.
+
 ## Where secrets are deliberately NOT available
 
-Only two call sites ever receive resolved secret values: the dev server spawn behind column
-"revisao" and a column action ("before"/"after"). The Claude Code CLI session running this card
+Only a handful of call sites ever receive resolved secret values: a `start_live_preview` dev
+server spawn and a column action ("before"/"after"). The Claude Code CLI session running this card
 never receives secrets automatically, by design — if a task needs a secret for something beyond
-those two spawns (e.g. running a migration yourself), the fix is a dedicated column action (or an
+those spawns (e.g. running a migration yourself), the fix is a dedicated column action (or an
 approved custom command via `{{secret_env:NAME}}`/`{{secret:NAME}}`), not a way to read the vault
 directly — no such tool exists.
 
@@ -158,8 +175,9 @@ written.
 
 | Situation | Do this | Not this |
 | --- | --- | --- |
-| Need a secret's value for something | Ask the runner to resolve it via a dev server/column action/approved command | Asking a human to paste it, or looking for an MCP tool that returns it (none exists) |
+| Need a secret's value for something | Ask the runner to resolve it via a dev server preview/column action/approved command | Asking a human to paste it, or looking for an MCP tool that returns it (none exists) |
 | About to create a secret | `list_project_secrets`/`list_shared_secrets` first | Creating one under a slightly different name than an existing one |
+| `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Guessing a value, or asking for the real value in chat |
 | Secret only matters for one project | `set_project_secret` | `set_shared_secret` for something that will never be reused |
 | Secret reused across several of your projects | `set_shared_secret` + `link_shared_secret_to_project` | Repeating `set_project_secret` with the same value in each project |
 | Secret needed inside a custom command | `{{secret_env:NAME}}` in `argv` (or `{{secret:NAME}}` if it must be a literal arg) | Typing the plaintext value into `argv` yourself |

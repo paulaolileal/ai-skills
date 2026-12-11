@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available — and it also applies to any other session with these same MCP tools, including a standalone ad-hoc terminal that has a projectId but no cardId at all, since cardId in the card-targeting tools is always an explicit target, not a requirement to be "inside" a card session. Covers using the already-known cardId/projectId directly (and what to do when there is no cardId at all), splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, checking for an approved command template before running a repeated shell command (run_project_command's cardId is now optional too), and reaching for create_project/archive_card/list_runners_for_project. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a card's work, being about to run a migration/deploy/maintenance command, acting on a card's tools from a session that isn't itself running that card, or running in a standalone ad-hoc terminal with no card at all.
+description: This skill should be used at the start of (and throughout) a session running an Agent Board card, whenever Agent Board MCP tools are available — and it also applies to any other session with these same MCP tools, including a standalone ad-hoc terminal that has a projectId but no cardId at all, since cardId in the card-targeting tools is always an explicit target, not a requirement to be "inside" a card session. Covers using the already-known cardId/projectId directly (and what to do when there is no cardId at all), splitting an oversized task into subcards, registering human-only steps via add_manual_actions (and fixing/removing one with update_manual_action/remove_manual_action), posting a final summary via add_card_comment instead of writing it into instructions, checking for an approved command template before running a repeated shell command (run_project_command's cardId is now optional too), spinning up your own live preview with start_live_preview after a significant chunk of work and tearing it down with stop_live_preview before ending the session, and reaching for create_project/archive_card/list_runners_for_project. Triggers include starting work on a card, realizing a task is too big for one session, hitting a step only a human can do, discovering a manual action you listed was wrong or unnecessary, finishing a significant chunk of work on a card (or finishing the card entirely), being about to run a migration/deploy/maintenance command, acting on a card's tools from a session that isn't itself running that card, or running in a standalone ad-hoc terminal with no card at all.
 ---
 
 # Agent Board MCP — Essentials
@@ -42,6 +42,25 @@ If you worded an item wrong, or later realize it's unnecessary or a duplicate, f
 Before ending the session, post a short comment on the card (`add_card_comment`) summarizing what was done — so the project's humans get visibility without having to open this terminal or replay the whole session transcript.
 
 Never write that summary into `instructions` instead. `instructions` is the card's execution prompt (what the agent must DO), not a log of what happened — see [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for why mixing status/findings into `instructions` makes that information invisible to the board UI and to anyone reading the card after you.
+
+## Finished a significant chunk of work → `start_live_preview`, and `stop_live_preview` before ending the session
+
+There is no "revisao" column and no pre-configured `dev_command` anymore — nothing spins up a preview for you automatically when a card moves. Once you've finished a significant, demoable part of the work (not necessarily the whole card), start your own preview with `start_live_preview(cardId, command, label?, requiredSecrets?)` so a human (or you, on the next turn) can actually see it running, instead of only describing the change in words.
+
+You decide `command` yourself, every time, by reading the project (`package.json` scripts, README, existing CI config) — never assume a project-level default exists or is required. Pass `requiredSecrets` with the names of any env vars the dev server needs, decided the same way (grep for `process.env.X`/`import.meta.env.X`, check `.env.example`):
+
+```json
+start_live_preview({
+  "cardId": "4fc2c8ea-7d4e-4c92-8751-c69bccab3418",
+  "command": "npm run dev",
+  "label": "web preview",
+  "requiredSecrets": ["DATABASE_URL"]
+})
+```
+
+If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retry the call with a workaround and don't ask for the value in chat: call `propose_project_secret(projectId, name)` for each missing name (this only registers that the secret must exist, with no value yet), then `add_manual_actions` asking a human to fill in the real value from the project's Secrets tab — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md) for why the value itself must never travel through chat or a card comment. Once the human fills it in, call `start_live_preview` again.
+
+Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
 
 ## Finished your own card's work → post the summary and stop, never `move_card` on it
 
@@ -85,8 +104,10 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
-| Work is done | `add_card_comment` with a short summary | Writing the summary into `instructions` |
-| Your own card's work is done | Post the summary and stop | Calling `move_card` on your own card |
+| Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Assuming a pre-configured `dev_command` or "revisao" column still exists |
+| `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
+| Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
+| Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
 | Creating a project, or archiving a card | `create_project`, `archive_card` | Asking a human to do it in the UI, or the `add_card_label`+`move_card` archive combo |

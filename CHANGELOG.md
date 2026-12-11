@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `agent-board-mcp-essentials` skill: new section on `start_live_preview`/`stop_live_preview` — spin up your own live preview with a project-read `command` (no more pre-configured `dev_command` or "revisao" column triggering it automatically) after finishing a significant chunk of work, handle the `missing_secrets` response via `propose_project_secret` + `add_manual_actions`, and always call `stop_live_preview` before ending the session instead of leaving the dev server/tunnel running.
+
+### Changed
+
+- `agent-board-secrets` skill: documented `propose_project_secret` and the pending-secret (`isPending`) state for a secret that `start_live_preview` reports as missing, and replaced the now-removed "revisao" column references with the `start_live_preview` flow.
+
+## [2026-12-11]
+
+### Added
+
 - `agent-board-using-card` skill: use Agent Board's structured card fields (`prerequisiteCardId`, `prototypeFirst`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`) instead of writing that information as free text in `title`/`instructions`.
 - `agent-board-mcp-essentials` skill: baseline habits for a card session with Agent Board MCP tools — use the known `cardId`/`projectId` directly, split oversized tasks into subcards, register human-only steps via `add_manual_actions`, post a final summary via `add_card_comment`, and check for an approved command template before running a repeated shell command. Also documents that `cardId` in the card-targeting tools (`update_card`, `move_card`, `add_card_comment`, etc.) is always an explicit target, never a resolution of "the current session" — so any session with the MCP tools available, card-bound or not, can act on any card it knows the `cardId` of; and that a standalone ad-hoc terminal session gets a `projectId` but genuinely no `cardId` at all. Covers the now-optional `cardId` on `run_project_command` (falls back to the project's default runner) and the new `create_project`/`archive_card`/`list_runners_for_project` tools. `agent-board-custom-commands` was updated to match on the optional `cardId`.
 - `agent-board-custom-commands` skill: checking `list_project_commands`/`list_user_commands` for an existing approved command template before running a recurring shell command or proposing a new one; invoking an approved template via `run_project_command`; the `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax when proposing a template with `create_project_command`/`create_user_command`; fixing an existing template with `update_project_command`/`update_user_command`; and the project-command vs. user-command distinction, including `link_user_command_to_project`/`unlink_user_command_from_project`.
