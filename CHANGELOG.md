@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `agent-board-mcp-essentials` skill: new section on `start_live_preview`/`stop_live_preview` — spin up your own live preview with a project-read `command` (no more pre-configured `dev_command` or "revisao" column triggering it automatically) after finishing a significant chunk of work, handle the `missing_secrets` response via `propose_project_secret` + `add_manual_actions`, and always call `stop_live_preview` before ending the session instead of leaving the dev server/tunnel running.
 
+- `scripts/validate-skills.py`: validates the YAML frontmatter of every `SKILL.md` (valid YAML, non-empty `name`/`description`, `name` matching the folder); wired as a `before` action on the Agent Board `deploy` column.
+
+### Fixed
+
+- `agent-board-secrets` skill: removed an unquoted `isPending: true` from the frontmatter `description`, which broke YAML parsing.
+
 ### Changed
 
 - `agent-board-secrets` skill: documented `propose_project_secret` as the general way to register a secret whose value you don't have/shouldn't ask for (not only when `start_live_preview` reports it missing), that it's open to any project member unlike the admin-only `set_project_secret`, and that a `list_project_secrets`/`list_shared_secrets` entry with `isPending: true` must be treated as not existing yet; replaced the now-removed "revisao" column references with the `start_live_preview` flow.
