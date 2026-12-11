@@ -1,6 +1,6 @@
 ---
 name: agent-board-secrets
-description: This skill should be used whenever Agent Board MCP's secret tools are available (`list_project_secrets`, `set_project_secret`, `propose_project_secret`, `revoke_project_secret`, `list_shared_secrets`, `set_shared_secret`, `revoke_shared_secret`, `link_shared_secret_to_project`, `unlink_shared_secret_from_project`). Covers never asking a human to paste a secret's value into chat/a card comment and never hardcoding one into code — always storing it via `set_project_secret` (local to one project) or `set_shared_secret` + `link_shared_secret_to_project` (owned by a user, linked across any number of their projects, revoking blocks instead of cascading); registering a secret that doesn't have a value yet via `propose_project_secret` (e.g. after `start_live_preview` returns `missing_secrets`) and letting a human fill in the real value from the Secrets tab instead of asking for it in chat; checking `list_project_secrets`/`list_shared_secrets` before creating a new one to avoid a duplicate under a slightly different name; referencing a stored secret inside a custom command only via `{{secret_env:NAME}}`, never interpolated into the command text; and revoking/unlinking a secret with `revoke_project_secret`/`revoke_shared_secret`/`unlink_shared_secret_from_project` once it's no longer needed. Triggers include needing an API key/token/credential for a dev server preview, column action, or custom command; `start_live_preview` reporting a missing secret; a human mentioning or pasting a secret value in conversation; suspecting a secret might already exist under another name; or a secret/credential becoming obsolete.
+description: This skill should be used whenever Agent Board MCP's secret tools are available (`list_project_secrets`, `set_project_secret`, `propose_project_secret`, `revoke_project_secret`, `list_shared_secrets`, `set_shared_secret`, `revoke_shared_secret`, `link_shared_secret_to_project`, `unlink_shared_secret_from_project`). Covers never asking a human to paste a secret's value into chat/a card comment and never hardcoding one into code — always storing it via `set_project_secret` (local to one project) or `set_shared_secret` + `link_shared_secret_to_project` (owned by a user, linked across any number of their projects, revoking blocks instead of cascading); registering a secret that doesn't have a value yet via `propose_project_secret` — whenever the agent knows an integration needs a credential but doesn't have the value and shouldn't ask for it in text, not only when `start_live_preview` returns `missing_secrets` — open to any project member, unlike the admin-only `set_project_secret`, followed by `add_manual_actions` pointing a human at the Secrets tab instead of asking for the value in chat; treating a `list_project_secrets`/`list_shared_secrets` entry with `isPending: true` as a secret that doesn't really exist yet (never resolved by `resolve_project_secrets`), not something already usable by a dev server/column action; checking `list_project_secrets`/`list_shared_secrets` before creating a new one to avoid a duplicate under a slightly different name; referencing a stored secret inside a custom command only via `{{secret_env:NAME}}`, never interpolated into the command text; and revoking/unlinking a secret with `revoke_project_secret`/`revoke_shared_secret`/`unlink_shared_secret_from_project` once it's no longer needed. Triggers include needing an API key/token/credential for a dev server preview, column action, or custom command; `start_live_preview` reporting a missing secret; realizing mid-task that an integration needs a credential whose value the agent doesn't have and shouldn't request in chat; seeing `isPending: true` on a listed secret; a human mentioning or pasting a secret value in conversation; suspecting a secret might already exist under another name; or a secret/credential becoming obsolete.
 ---
 
 # Agent Board — Secrets
@@ -49,6 +49,14 @@ If what you find is close but under the wrong scope or name, prefer linking/reli
 creating a parallel secret (see below) — `set_project_secret`/`set_shared_secret` only overwrite a
 secret at the exact same `(project_id, repoId, name)` or `(owner, name)`, so a different name or
 scope always creates a new row, not an update.
+
+A local entry in `list_project_secrets` can come back with `isPending: true` — that means someone
+(possibly you, via `propose_project_secret`) registered the name but no human has filled in the
+real value yet. Treat it as **not existing** for any practical purpose: `resolve_project_secrets`
+never resolves a pending secret, so it won't show up in a dev server or column action no matter
+how long you wait, and finding it in the list is not a green light to assume the integration is
+ready to use. If the card you're working on depends on that value, say so explicitly (a card
+comment or a manual action) instead of proceeding as if it were already set.
 
 ## Storing a secret → project-local vs. shared across projects
 
@@ -116,20 +124,48 @@ Never build the equivalent command yourself with the plaintext typed inline, eve
 know the value from earlier in the conversation — that defeats the entire reason this placeholder
 exists.
 
-## A secret that doesn't exist yet → `propose_project_secret`, never the value in chat
+## A secret you know is needed but don't have the value for → `propose_project_secret`, never the value in chat
 
-`start_live_preview`'s `requiredSecrets` can name an env var that doesn't exist in the vault at
-all yet. When that happens, `start_live_preview` returns `{ "status": "missing_secrets", "names":
-[...] }` instead of guessing or spawning anyway — see
-[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full
-`start_live_preview` flow. Your response is `propose_project_secret(projectId, name, description?)`
-for each missing name, **not** `set_project_secret`: you're registering that the secret must exist
-(`isPending: true` in `list_project_secrets`), not supplying a value, which you don't have and must
-never ask a human for in chat. Follow it with `add_manual_actions` pointing the human at the
-project's Secrets tab to fill in the real value — `resolve_project_secrets` never hands a pending
-secret's (empty) value to anything, so a dev server never starts with a blank env var in its
-place. Once a human sets the real value, the pending state clears on its own and the next
-`start_live_preview` call succeeds.
+Whenever you (the agent) determine that some integration needs a credential — a card asks you to
+wire up a third-party API, a dev server fails without some env var, `start_live_preview`'s
+`requiredSecrets` names one that doesn't exist in the vault yet — but you don't have the actual
+value and must not ask a human for it in chat (reinforcing the "never ask for it in chat" rule
+above with a concrete alternative), the thing to do instead is:
+
+```json
+propose_project_secret({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "name": "STRIPE_SECRET_KEY",
+  "description": "Needed to call the Stripe API from the new checkout integration"
+})
+```
+
+followed by:
+
+```json
+add_manual_actions({
+  "cardId": "bb8477c2-6ad5-4005-b23e-776219c4a0e8",
+  "actions": [{
+    "description": "Fill in the real value of STRIPE_SECRET_KEY in the project's Secrets tab"
+  }]
+})
+```
+
+This is **not** `set_project_secret`: you're registering that the secret must exist — the row is
+created with an empty placeholder value and `isPending: true` — not supplying a value. Unlike
+`set_project_secret`/`set_shared_secret`, `propose_project_secret` only checks project membership,
+not admin — proposing a *name* exposes nothing sensitive, so any agent/member of the project can
+call it; only setting the real value stays admin-only.
+
+`start_live_preview` returning `{ "status": "missing_secrets", "names": [...] }` (see
+[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full flow) is one
+trigger for this, not the only one — treat it the same way whenever you independently realize a
+secret is needed before you have a reason to call `start_live_preview` at all.
+
+`resolve_project_secrets` never hands a pending secret's (empty) value to anything, so a dev
+server/column action never starts with a blank env var in its place — it behaves as if the secret
+didn't exist. Once a human sets the real value through the Secrets tab (`set_project_secret` under
+the hood), the pending state clears on its own; no separate checkbox or unlock step exists.
 
 ## Where secrets are deliberately NOT available
 
@@ -177,7 +213,9 @@ written.
 | --- | --- | --- |
 | Need a secret's value for something | Ask the runner to resolve it via a dev server preview/column action/approved command | Asking a human to paste it, or looking for an MCP tool that returns it (none exists) |
 | About to create a secret | `list_project_secrets`/`list_shared_secrets` first | Creating one under a slightly different name than an existing one |
-| `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Guessing a value, or asking for the real value in chat |
+| I need a secret whose value I don't have/shouldn't ask for | `propose_project_secret` + `add_manual_actions` pointing at the Secrets tab | Guessing a value, or asking for the real value in chat |
+| `start_live_preview` returns `missing_secrets` | Same as above, per missing name | Guessing a value, or asking for the real value in chat |
+| A listed secret has `isPending: true` | Treat it as not existing yet; flag it if the current card depends on it | Assuming it's already usable by a dev server/column action |
 | Secret only matters for one project | `set_project_secret` | `set_shared_secret` for something that will never be reused |
 | Secret reused across several of your projects | `set_shared_secret` + `link_shared_secret_to_project` | Repeating `set_project_secret` with the same value in each project |
 | Secret needed inside a custom command | `{{secret_env:NAME}}` in `argv` (or `{{secret:NAME}}` if it must be a literal arg) | Typing the plaintext value into `argv` yourself |

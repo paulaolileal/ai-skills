@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `agent-board-secrets` skill: documented `propose_project_secret` and the pending-secret (`isPending`) state for a secret that `start_live_preview` reports as missing, and replaced the now-removed "revisao" column references with the `start_live_preview` flow.
+- `agent-board-secrets` skill: documented `propose_project_secret` as the general way to register a secret whose value you don't have/shouldn't ask for (not only when `start_live_preview` reports it missing), that it's open to any project member unlike the admin-only `set_project_secret`, and that a `list_project_secrets`/`list_shared_secrets` entry with `isPending: true` must be treated as not existing yet; replaced the now-removed "revisao" column references with the `start_live_preview` flow.
 
 ## [2026-12-11]
 
