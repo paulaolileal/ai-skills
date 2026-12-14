@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `agent-board-mcp-essentials` skill: noted that `start_live_preview` runs isolated inside the card's own worktree (not the shared `repoPath`) when the project has `worktree_mode` on, and that installing dependencies there before the first call is the agent's own responsibility, same as any fresh checkout.
+- `agent-board-mcp-essentials` skill: new general note on `worktree_mode` that applies even without touching `start_live_preview` or commands — the card session is already born isolated inside `.claude/worktrees/card-<id>` (nothing to do to "enter" it), work only reaches the shared base after the runner's automatic merge on column move (commits on `worktree-card-<id>` until then are expected, not lost), and never writing outside the own worktree via a shell redirect even though only `Write`/`Edit` against `repoPath` are technically blocked. Also documents, for every project regardless of `worktree_mode`, that a card session must always use a dedicated dry-run migration template (e.g. `pg-migrate-dryrun`) instead of a real-apply one, never relying on the absence of `columnActionOnly` as permission.
 
 ## [2026-12-14]
 
