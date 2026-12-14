@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `agent-board-mcp-essentials` skill: noted that `start_live_preview` runs isolated inside the card's own worktree (not the shared `repoPath`) when the project has `worktree_mode` on, and that installing dependencies there before the first call is the agent's own responsibility, same as any fresh checkout.
+
+## [2026-12-14]
+
+### Added
+
 - `agent-board-mcp-essentials` skill: new section on `start_live_preview`/`stop_live_preview` — spin up your own live preview with a project-read `command` (no more pre-configured `dev_command` or "revisao" column triggering it automatically) after finishing a significant chunk of work, handle the `missing_secrets` response via `propose_project_secret` + `add_manual_actions`, and always call `stop_live_preview` before ending the session instead of leaving the dev server/tunnel running.
 
 - `scripts/validate-skills.py`: validates the YAML frontmatter of every `SKILL.md` (valid YAML, non-empty `name`/`description`, `name` matching the folder); wired as a `before` action on the Agent Board `deploy` column.

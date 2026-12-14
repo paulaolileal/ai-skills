@@ -58,6 +58,8 @@ start_live_preview({
 })
 ```
 
+If the project has `worktree_mode` on, `start_live_preview` runs the command isolated inside this card's own worktree (`.claude/worktrees/card-<id>`) rather than the shared `repoPath` — a clean git checkout with no `node_modules`. If that worktree is new, installing dependencies there (`npm ci`/equivalent) before the first `start_live_preview` call is your own responsibility, exactly as it would be in any fresh checkout; nothing does this for you automatically.
+
 If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retry the call with a workaround and don't ask for the value in chat: call `propose_project_secret(projectId, name)` for each missing name (this only registers that the secret must exist, with no value yet), then `add_manual_actions` asking a human to fill in the real value from the project's Secrets tab — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md) for why the value itself must never travel through chat or a card comment. Once the human fills it in, call `start_live_preview` again.
 
 Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
@@ -106,6 +108,7 @@ See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for
 | A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Assuming a pre-configured `dev_command` or "revisao" column still exists |
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
+| Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
 | Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
