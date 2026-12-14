@@ -1,6 +1,6 @@
 ---
 name: agent-board-using-card
-description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, or grouping cards under the same feature/delivery.
+description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, now server-enforced to stay inside that card's own project).
 ---
 
 # Agent Board — Using Card Fields
@@ -90,6 +90,19 @@ create_card({
 })
 ```
 
+### `callerCardId` — enforces `create_card` stays inside its own project
+
+Pass your own card's `cardId` as `callerCardId` whenever you call `create_card` from a card session (omit it only from a standalone/ad-hoc terminal, which has no "own project" to enforce against). This isn't just provenance for `cancel_card` to verify later — the server now **rejects** the call outright if `projectId` doesn't match `callerCardId`'s own project, pointing at `request_card_in_project` instead. There's no `instructions` of your own detailed enough to work around it: a card session can never create a card directly in a different project. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full `create_card` vs. `request_card_in_project` decision and this enforcement's rationale.
+
+```json
+create_card({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466", // must equal callerCardId's own project
+  "title": "Split off the remaining validation work",
+  "instructions": "Finish the input validation described in the parent card.",
+  "callerCardId": "5ed253b8-0357-4196-ae1b-c167a7b4a652"
+})
+```
+
 ### `planFirst`, `fileReferences`, `assignedUserId`
 
 - `planFirst: true` — require a plan before execution starts, instead of writing "planeje antes de implementar" in `instructions`.
@@ -144,4 +157,5 @@ add_card_comment({
 | Requires a plan before execution | `planFirst: true` | "planeje antes de começar" |
 | Relevant files | `fileReferences` | "veja o arquivo Y" in prose |
 | Assignee | `assignedUserId` | the person's name in the title |
+| Tie `create_card` to its own project (enforced) | `callerCardId` | Omitting it from a card session, or trying to work around the rejection with fuller `instructions` |
 | Findings / status / solution | `add_card_comment` (after the work) | writing results back into `instructions` |
