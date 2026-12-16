@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `agent-board-mcp-essentials` skill: new section documenting that a standalone ad-hoc terminal with no `cardId` has no path to publish a code change (the "Publicar" button only enables with a card in "Aguardando deploy", and `runDeploy` aborts without pushing when that column is empty) — such a session should suggest `create_card` instead of editing code directly, matching the runner's own `mcpContextNote.ts` opening-message note for card-less terminals. Requested by the Agent Board project.
+
+## [2026-12-16]
+
+### Added
+
 - `agent-board-mcp-essentials` skill: new section on the seven Project Group MCP tools (`create_project_group`/`list_project_groups`/`get_project_group`/`add_project_to_group`/`remove_project_from_group`/`update_project_group`/`delete_project_group`) that replace the retired "monolith project" (`project_repos`/`children`) model for grouping several independent projects visually — purely organizational, never shares cards/automations/commands/secrets between members, one group per project at most, admin of any member manages the group, and neither `remove_project_from_group` nor `delete_project_group` ever deletes a project. Also notes that `create_project` no longer accepts `children` (migration 0132). Requested by the Agent Board project after shipping this feature.
 
 ## [2026-12-15]
