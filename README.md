@@ -55,6 +55,7 @@ ai-skills/
 │   └── scripts/        # optional bundled scripts
 ├── scripts/
 │   └── validate-skills.py   # validates every SKILL.md frontmatter
+├── CLAUDE.md          # agent-facing rules for working in this repo (e.g. prompt-audit a skill before committing it)
 ├── CHANGELOG.md
 └── README.md
 ```

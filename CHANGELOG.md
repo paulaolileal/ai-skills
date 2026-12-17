@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `CLAUDE.md` at the repo root: instructs any Claude Code session creating or editing a `SKILL.md` to run the `claude-api` skill's `prompt-audit` over the changed file(s) before committing, and apply high/medium-confidence fixes directly — in particular to watch the frontmatter `description` field, which loads into every session's skill listing regardless of whether that skill fires, so per-commit additions there compound into a real cost (as happened to `agent-board-mcp-essentials`, see the entry above). Requested by the user after this repo's first prompt audit, to make the practice durable instead of one-off.
+
+## [2026-12-17]
+
 ### Changed
 
 - `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-automation-rules` skills: trimmed the frontmatter `description` down to generalized trigger categories instead of an ever-growing, near-duplicate-of-the-body enumeration (`agent-board-mcp-essentials` alone had grown across 11 commits to 3330 characters, loaded into every session's skill listing regardless of whether the skill fires). Found via a `/claude-api prompt-audit`-style review of this repo's skills requested for better overall performance; tool names and situations the skill reacts to are preserved, only the redundant phrasing was cut.
@@ -13,8 +19,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Global `CLAUDE.md`: removed a dangling "Exceção: melhorias identificadas no ecossistema Myth seguem a regra específica abaixo" line with no corresponding rule anywhere in the file (confirmed by searching the whole document) — found during the same review; flagged for the user to confirm whether a Myth-specific rule was meant to exist.
-
-## [2026-12-17]
 
 ### Added
 
