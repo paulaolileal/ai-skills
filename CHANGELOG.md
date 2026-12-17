@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `CLAUDE.md` at the repo root: instructs any Claude Code session creating or editing a `SKILL.md` to run the `claude-api` skill's `prompt-audit` over the changed file(s) before committing, and apply high/medium-confidence fixes directly — in particular to watch the frontmatter `description` field, which loads into every session's skill listing regardless of whether that skill fires, so per-commit additions there compound into a real cost (as happened to `agent-board-mcp-essentials`, see the entry above). Requested by the user after this repo's first prompt audit, to make the practice durable instead of one-off.
+- `ARCHITECTURE.md` at the repo root: new decision log, started with the `validate-skills.py` dependency decision below.
+
+### Fixed
+
+- Agent Board "deploy" column `before` action: fixed the shell command to call `python3` instead of `python` (the runner has no `python` binary).
+- `scripts/validate-skills.py`: dropped the PyYAML dependency, which made the deploy-column check fail outright (`ModuleNotFoundError: No module named 'yaml'`) since the runners have no `pip`/`ensurepip`. Replaced with a small stdlib-only parser scoped to the flat `name`/`description` frontmatter actually used in this repo; covered by synthetic good/bad frontmatter test cases run manually (quoted/unquoted scalars, unquoted `: `, unterminated quotes, missing fields, name/folder mismatch).
 
 ## [2026-12-17]
 

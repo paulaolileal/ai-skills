@@ -3,21 +3,73 @@
 
 Checks, per skill:
   * the file starts with a `---` delimited frontmatter block;
-  * the block is valid YAML (catches unquoted `: ` inside values, etc.);
+  * the block parses as a flat `key: value` mapping (catches unquoted
+    `: ` inside values, unterminated quotes, etc.);
   * `name` and `description` are non-empty strings;
   * `name` matches the skill's folder name.
 
 Exits with status 1 and lists every problem found; exits 0 otherwise.
-Requires PyYAML (`pip install pyyaml`).
+
+No external dependencies: every SKILL.md frontmatter block in this repo is a
+flat two-field mapping (`name`, `description`), each a single-line scalar, so
+a minimal hand-rolled parser below replaces PyYAML. The runners that execute
+this script (see the "deploy" column action) have no pip/ensurepip and no
+reliable path to install a package, so depending on PyYAML made this check
+fail outright rather than validate anything.
 """
 import re
 import sys
 from pathlib import Path
 
-import yaml
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
+FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):[ \t]*(.*)$")
+PLAIN_SCALAR_BAD_START = set("-?:,[]{}#&*!|>'\"%@`")
+
+
+def _parse_scalar(raw: str) -> "str | None":
+    """Parse one single-line YAML scalar value; None if malformed."""
+    value = raw.strip()
+    if not value:
+        return ""
+
+    quote = value[0]
+    if quote == '"':
+        if len(value) < 2 or value[-1] != '"':
+            return None
+        body = value[1:-1]
+        chars = []
+        escaped = False
+        for char in body:
+            if escaped:
+                if char not in ('"', "\\"):
+                    return None  # unsupported escape sequence
+                chars.append(char)
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                return None  # unescaped quote before the closing one
+            else:
+                chars.append(char)
+        if escaped:
+            return None  # dangling backslash
+        return "".join(chars)
+    if quote == "'":
+        if len(value) < 2 or value[-1] != "'":
+            return None
+        body = value[1:-1]
+        if "'" in body.replace("''", ""):
+            return None
+        return body.replace("''", "'")
+
+    # Plain (unquoted) scalar: YAML forbids a leading indicator character,
+    # an unquoted ": " (would start a nested mapping) and a trailing ":".
+    if value[0] in PLAIN_SCALAR_BAD_START:
+        return None
+    if ": " in value or value.endswith(":"):
+        return None
+    return value
 
 
 def validate(skill_file: Path) -> list[str]:
@@ -26,16 +78,19 @@ def validate(skill_file: Path) -> list[str]:
     if not match:
         return ["missing or unterminated frontmatter block"]
 
-    try:
-        data = yaml.safe_load(match.group(1))
-    except yaml.YAMLError as error:
-        mark = getattr(error, "problem_mark", None)
-        where = f" (line {mark.line + 2}, column {mark.column + 1})" if mark else ""
-        problem = getattr(error, "problem", None) or str(error)
-        return [f"invalid YAML{where}: {problem}"]
-
-    if not isinstance(data, dict):
-        return ["frontmatter is not a YAML mapping"]
+    data: dict[str, str] = {}
+    for offset, line in enumerate(match.group(1).split("\n")):
+        if not line.strip():
+            continue
+        lineno = offset + 2  # +1 for 1-based, +1 for the opening `---` line
+        field_match = FIELD.match(line)
+        if not field_match:
+            return [f"invalid YAML (line {lineno}): not a `key: value` line"]
+        key, raw_value = field_match.groups()
+        value = _parse_scalar(raw_value)
+        if value is None:
+            return [f"invalid YAML (line {lineno}, key `{key}`): malformed scalar value"]
+        data[key] = value
 
     problems = []
     for key in ("name", "description"):

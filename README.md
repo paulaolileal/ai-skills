@@ -62,11 +62,10 @@ ai-skills/
 
 ## Validating skills
 
-`scripts/validate-skills.py` checks that every `<skill>/SKILL.md` has a valid YAML frontmatter (for example, an unquoted `: ` inside `description` breaks parsing), non-empty `name`/`description`, and a `name` matching the folder. It requires PyYAML:
+`scripts/validate-skills.py` checks that every `<skill>/SKILL.md` has a valid frontmatter block (for example, an unquoted `: ` inside `description` breaks parsing), non-empty `name`/`description`, and a `name` matching the folder. It has no external dependencies (the runners that execute it have no pip/ensurepip), so it only supports the flat two-field `name`/`description` frontmatter actually used in this repo, not arbitrary YAML:
 
 ```bash
-pip install pyyaml
-python scripts/validate-skills.py
+python3 scripts/validate-skills.py
 ```
 
 On the Agent Board "AI Skills" project it runs as a `before` action on the `deploy` column, so "Publicar" stays disabled while any skill is invalid.
