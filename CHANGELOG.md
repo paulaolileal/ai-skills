@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-automation-rules` skills: trimmed the frontmatter `description` down to generalized trigger categories instead of an ever-growing, near-duplicate-of-the-body enumeration (`agent-board-mcp-essentials` alone had grown across 11 commits to 3330 characters, loaded into every session's skill listing regardless of whether the skill fires). Found via a `/claude-api prompt-audit`-style review of this repo's skills requested for better overall performance; tool names and situations the skill reacts to are preserved, only the redundant phrasing was cut.
+
+### Fixed
+
+- Global `CLAUDE.md`: removed a dangling "Exceção: melhorias identificadas no ecossistema Myth seguem a regra específica abaixo" line with no corresponding rule anywhere in the file (confirmed by searching the whole document) — found during the same review; flagged for the user to confirm whether a Myth-specific rule was meant to exist.
+
+## [2026-12-17]
+
 ### Added
 
 - `agent-board-mcp-essentials` skill: new section documenting that a standalone ad-hoc terminal with no `cardId` has no path to publish a code change (the "Publicar" button only enables with a card in "Aguardando deploy", and `runDeploy` aborts without pushing when that column is empty) — such a session should suggest `create_card` instead of editing code directly, matching the runner's own `mcpContextNote.ts` opening-message note for card-less terminals. Requested by the Agent Board project.
