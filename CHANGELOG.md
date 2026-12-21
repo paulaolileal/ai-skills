@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `README.md`: documented that the Agent Board runner now reconciles `agent-board-automation-rules`, `agent-board-custom-commands`, `agent-board-mcp-essentials`, `agent-board-prototype-flow`, `agent-board-secrets`, `agent-board-using-card` and `changelog-keeper` onto every user's global skills by default, regardless of their personal manifest (`apps/runner/src/globalSkillsSync.ts`'s `mergeDefaultGlobalSkills` in the agent-board repo). Requested via an Agent Board card from the agent-board project, asking this repo to review whether any skill content assumed these might not be installed yet — none did (the "whenever Agent Board MCP tools are available" triggers are about tool/session availability, not skill-install state), so the fix is documentation only.
+
+## [2026-12-21]
+
+### Added
+
 - `CLAUDE.md` at the repo root: instructs any Claude Code session creating or editing a `SKILL.md` to run the `claude-api` skill's `prompt-audit` over the changed file(s) before committing, and apply high/medium-confidence fixes directly — in particular to watch the frontmatter `description` field, which loads into every session's skill listing regardless of whether that skill fires, so per-commit additions there compound into a real cost (as happened to `agent-board-mcp-essentials`, see the entry above). Requested by the user after this repo's first prompt audit, to make the practice durable instead of one-off.
 - `ARCHITECTURE.md` at the repo root: new decision log, started with the `validate-skills.py` dependency decision below.
 

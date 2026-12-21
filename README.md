@@ -26,6 +26,10 @@ Each skill is self-contained: a `SKILL.md` with its trigger description and inst
 
 ## Installing a skill
 
+### On Agent Board (automatic)
+
+Every Agent Board runner reconciles `agent-board-automation-rules`, `agent-board-custom-commands`, `agent-board-mcp-essentials`, `agent-board-prototype-flow`, `agent-board-secrets`, `agent-board-using-card` and `changelog-keeper` onto each user's global `~/.claude/skills`, by default — regardless of what that user's own skills manifest says (see the agent-board repo's `apps/runner/src/globalSkillsSync.ts`, `mergeDefaultGlobalSkills`). No manual install step is needed for these seven on Agent Board; a user can still override one by adding their own manifest entry under the same skill name (e.g. pointing at a fork). The steps below apply to every other skill in this repo, and to installing any of these seven outside Agent Board.
+
 ### Via skills.sh
 
 Once published, install any of these skills the same way as any other skills.sh package — see [skills.sh](https://skills.sh) for the install command for your setup (e.g. the Agent Board skills.sh integration).
