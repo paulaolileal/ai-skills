@@ -47,7 +47,7 @@ list_shared_secrets({})
 
 If what you find is close but under the wrong scope or name, prefer linking/relinking over
 creating a parallel secret (see below) — `set_project_secret`/`set_shared_secret` only overwrite a
-secret at the exact same `(project_id, repoId, name)` or `(owner, name)`, so a different name or
+secret at the exact same `(project_id, name)` or `(owner, name)`, so a different name or
 scope always creates a new row, not an update.
 
 A local entry in `list_project_secrets` can come back with `isPending` set to true — that means someone
@@ -62,7 +62,7 @@ comment or a manual action) instead of proceeding as if it were already set.
 
 | | `set_project_secret` | `set_shared_secret` + `link_shared_secret_to_project` |
 | --- | --- | --- |
-| Belongs to | One project (optionally one monolith child repo via `repoId`) | You, independent of any project |
+| Belongs to | One project | You, independent of any project |
 | Visible to | Any member of that project (metadata only, never the value) | Only you, until linked |
 | Reuse across projects | Not directly — a separate secret per project | One secret, linked into as many of your projects as needed |
 | Rotating the value | Updates only that project | Updates every project it's linked to, immediately |
@@ -101,14 +101,6 @@ link_shared_secret_to_project({
 shared `SHARED_DB_URL` linked in as `DATABASE_URL`); omit it to keep the shared secret's own name.
 Either way, linking fails if that name already exists at the project level (a local secret or
 another link) — rename or reuse the existing one instead of fighting the collision.
-
-### Scope fallback (project-local secrets only)
-
-A project-wide secret (no `repoId`) is overridden, by name, by a child-repo-scoped secret of the
-same name (`repoId` set) — not replaced wholesale. A monolith typically shares most secrets across
-children (e.g. a common `SSH_DEPLOY_KEY`) and overrides just one or two per child (e.g. a
-per-service `DATABASE_URL`). A linked shared secret sits at the project-wide level for this
-purpose too, so a repo-scoped local secret of the same name still wins over it.
 
 ## Using a secret inside a custom command → `{{secret_env:NAME}}`, never the value
 

@@ -36,8 +36,6 @@ run_project_command({
 })
 ```
 
-This is project-root scope only today (no `repoId`) — a command scoped to one monolith child repo cannot be invoked through this tool yet.
-
 ## Proposing a new template → only when nothing equivalent exists
 
 Only reach for `create_project_command`/`create_user_command` after `list_project_commands`/`list_user_commands` turned up nothing close enough. Proposing a near-duplicate of an existing template (same purpose, slightly different name or args) creates a second thing a human has to review and keep in sync — fix the existing one with `update_project_command`/`update_user_command` instead (see below) when it's close but needs a change.
@@ -85,7 +83,7 @@ Note the `"--"` element before any `{{secret:...}}`/`{{arg:...}}` when `argv[0]`
 
 ### Fixing an existing template → `update_project_command`/`update_user_command`, not a new proposal
 
-When a template already exists but needs a change (wrong `argv`, missing `argsSchema` entry, outdated description), use `update_project_command`/`update_user_command` with its `id` (from `list_project_commands`/`list_user_commands`) instead of proposing a near-duplicate under a different name. This works whether the template is currently `pending` or already `approved` — either way, the update resets it to `pending`, so whoever can approve it needs to review the change before it's invocable again. Neither tool can rename the template or change its project/repo scope; that requires a new template.
+When a template already exists but needs a change (wrong `argv`, missing `argsSchema` entry, outdated description), use `update_project_command`/`update_user_command` with its `id` (from `list_project_commands`/`list_user_commands`) instead of proposing a near-duplicate under a different name. This works whether the template is currently `pending` or already `approved` — either way, the update resets it to `pending`, so whoever can approve it needs to review the change before it's invocable again. Neither tool can rename the template or move it to another project; that requires a new template.
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
@@ -101,7 +99,7 @@ update_project_command({
 
 ## Project command vs. user command
 
-- **Project command** (`create_project_command`) lives local to one project, visible to every member of that project via `list_project_commands`. Any member can propose one; only a project admin can approve it. Optionally scope it to one child repo of a monolith with `repoId` (see `list_project_repos`) — a repo-scoped command overrides a project-wide one of the same name for that child only.
+- **Project command** (`create_project_command`) lives local to one project, visible to every member of that project via `list_project_commands`. Any member can propose one; only a project admin can approve it.
 - **User command** (`create_user_command`) is personal and independent of project membership — it lives in your own catalog (`list_user_commands`), and only you (its owner) can approve it. A secret it references must be one of your own shared secrets (`list_shared_secrets`), never a project-local secret.
 - To make a personal template usable from a specific project, call `link_user_command_to_project` (requires you to own the command **and** be an admin of the target project) — it then shows up in that project's `list_project_commands` as a `kind: "linked"` entry. Pass `localName` to expose it under a different name in that project; omit to keep its own name. It does not need to be approved yet to link it — it simply won't resolve anywhere until it is.
 - `unlink_user_command_from_project` removes that binding without deleting the personal command itself — only the command's owner can unlink it, independent of project admin status.

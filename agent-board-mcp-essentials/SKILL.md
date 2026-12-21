@@ -116,7 +116,7 @@ A card session must never invoke a template that applies a migration for real (`
 
 ## Need to group several independent projects visually → the Project Group tools, never `create_project`'s old `children`
 
-The old "monolith project" model (`project_repos`: one project container holding several independent child repos as `children`, with no `.git` at the container root) is retired for new projects. `create_project` no longer accepts `children` (migration 0132) — `gitRemoteUrl` is always required now, and the tool only ever creates a single-repo project. A monolith created before this change keeps working exactly as before (`project_repos`, `list_project_repos`, per-child column actions); only the *creation* path closed.
+The old "monolith project" model (`project_repos`: one project container holding several independent child repos as `children`, with no `.git` at the container root) is gone entirely — not just closed to new projects. `create_project` no longer accepts `children` (migration 0132), and the `agent_board.project_repos` table and every `repoId`/`p_repo_id` parameter that referenced it were dropped (migration 0138): `list_project_repos` no longer exists, `set_column_actions` lost its `subpath` parameter, and `set_project_secret`/`propose_project_secret`/`create_project_command` lost their `repoId` parameter. There is no repo-scoped anything anymore, for monoliths created before this change or otherwise — only project-wide scope.
 
 To group several already-independent projects under one visual umbrella instead (e.g. an "API" project and a "WEB" project that ship together), use the seven Project Group tools:
 
