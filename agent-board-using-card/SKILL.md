@@ -19,14 +19,17 @@ Call these first so you reuse what the project already has instead of creating n
 
 ### `prerequisiteCardId` — dependency between cards
 
-Use this to chain a card that must wait for another card to reach `fim` first. Never describe the dependency in `title`/`instructions` (e.g. "pré-requisito: card X", "só começar depois do card Y").
+Use this to chain a card that must wait for another card to finish first. Never describe the dependency in `title`/`instructions` (e.g. "pré-requisito: card X", "só começar depois do card Y").
+
+By default (`prerequisiteRequiresDeploy: false`), the dependent card is released as soon as the prerequisite's *code* is ready — i.e. leaves `desenvolvimento` — not necessarily once it has actually reached `fim`. Set `prerequisiteRequiresDeploy: true` when the dependent's work only makes sense after the prerequisite's real-world effect has happened, not merely once its code exists — e.g. a dependent that reads data a migration writes needs that migration actually *applied* (prerequisite truly at `fim`, past its deploy column), not just committed.
 
 ```json
 create_card({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
   "title": "Implement payment webhook handler",
   "instructions": "Implement the webhook handler described in the API contract.",
-  "prerequisiteCardId": "a1b2c3d4-...."
+  "prerequisiteCardId": "a1b2c3d4-....",
+  "prerequisiteRequiresDeploy": true
 })
 ```
 
@@ -150,6 +153,7 @@ add_card_comment({
 | Information | Dedicated field | Never write this in `title`/`instructions` |
 | --- | --- | --- |
 | Card B must wait for card A | `prerequisiteCardId` | "pré-requisito: card A" |
+| Card B must wait for card A's real effect (e.g. a migration actually applied), not just A's code being ready | `prerequisiteRequiresDeploy: true` (with `prerequisiteCardId`) | "só rodar depois que a migration do card A for aplicada de verdade" |
 | Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
 | Urgency | `priority` | "[URGENTE]" in the title |
 | Type/category | `labels` | "tipo: bug" in the instructions |
