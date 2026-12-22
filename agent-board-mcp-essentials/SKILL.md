@@ -43,13 +43,20 @@ If a card's scope turns out too large to finish in the current session, don't tr
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
-## A human has to do something you can't → `add_manual_actions`, never just a final-message mention
+## A step only a human can do → `add_manual_actions`; a step any agent could do → delegate it instead
 
-Whenever part of the delivery requires a human to act — rotate a secret, approve something in a third-party dashboard, click through a manual step in an external console, delete a resource by hand, anything outside what your tools can reach — register each one with `add_manual_actions`.
+Before registering anything with `add_manual_actions`, run this test: could any agent perform this step with its own tools/access — you yourself, later, once something clears; or an agent on a different project? If yes, it is **not** a manual action, no matter how inconvenient it is for you to do it right now in this session:
 
-Do this even if you also mention it in your final message. `add_manual_actions` is the only place the project's humans will **reliably** see a pending manual step: a card can be resumed, reviewed, or handed off long after your final message scrolled out of view, but the manual-actions list stays attached to the card itself.
+- It belongs on *this* project, for whichever agent picks the work up next → `create_card`, with `prerequisiteCardId` when it genuinely has to wait (see the subcards section above).
+- It belongs to a *different* project you're also a member of (infra, a bug/missing feature in a tool you depend on) → `request_card_in_project` (see its own section below).
 
-If you worded an item wrong, or later realize it's unnecessary or a duplicate, fix it in place instead of leaving the bad item there: `update_manual_action(cardId, actionId, text)` edits its text (this preserves its `done`/`doneAt` state and position — deleting and re-adding would lose both), and `remove_manual_action(cardId, actionId)` deletes it entirely. Get `actionId` from the `manualActions` array `get_card`/`get_current_context` return. Never use `remove_manual_action` to mark a step as handled — checking an item off is a human action done in the UI, not something an agent tool does.
+Reserve `add_manual_actions` strictly for a step that depends on a human's own identity, authority, or offline access that no agent credential can substitute for — e.g. typing a secret's real value into the vault (`propose_project_secret` only flags the name; a human/admin must call `set_project_secret` with the real value — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md)), clicking "approve" inside a third-party console tied to the human's own account, a judgment call outside your authorization, or flipping a feature flag only a human can reach. "An agent could do this, just not me, not now" is a reason to open a follow-up card, never grounds for a manual action.
+
+Never register pushing the branch (`git push`) as a manual action, even when your own policy forbids you from pushing yourself — `add_manual_actions`'s own tool description excludes it explicitly. Push is the standing step a human takes at review/merge time for every card, not something specific to this delivery for the checklist to track; listing it only blocks `move_card` for no reason.
+
+Once you've confirmed a step really does need a human, register it with `add_manual_actions`. Do this even if you also mention it in your final message. `add_manual_actions` is the only place the project's humans will **reliably** see a pending manual step: a card can be resumed, reviewed, or handed off long after your final message scrolled out of view, but the manual-actions list stays attached to the card itself.
+
+If you worded an item wrong, or later realize it's unnecessary, a duplicate, or actually delegable (see the test above), fix it in place instead of leaving the bad item there: `update_manual_action(cardId, actionId, text)` edits its text (this preserves its `done`/`doneAt` state and position — deleting and re-adding would lose both), and `remove_manual_action(cardId, actionId)` deletes it entirely. Get `actionId` from the `manualActions` array `get_card`/`get_current_context` return. Never use `remove_manual_action` to mark a step as handled — checking an item off is a human action done in the UI, not something an agent tool does.
 
 ## Need another of your own projects to act → `request_card_in_project`, never `add_manual_actions` or the public ingestion endpoint
 
@@ -160,8 +167,10 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | In a standalone ad-hoc terminal and the task involves a code change | `create_card` describing the change, so it goes through the normal column/deploy flow | Editing the code directly there — no card means no path to "Aguardando deploy"/publish |
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
-| A step only a human can do | `add_manual_actions` | Mentioning it only in the final chat message |
-| A listed manual action is wrong/unneeded | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
+| A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
+| A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |
+| A listed manual action is wrong/unneeded/actually delegable | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
+| Pushing the branch (`git push`) | Nothing — it's the human's standing step at review/merge time | Adding it as a manual action, even under your own no-push policy |
 | Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(targetProjectId, title, description, ...)` | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
 | `create_card` from a card session, targeting a different project | Don't — it's rejected (server-enforced via `callerCardId`'s own project); use `request_card_in_project` instead | Assuming fuller `instructions` can work around the rejection |
 | Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Assuming a pre-configured `dev_command` or "revisao" column still exists |
