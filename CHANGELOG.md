@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-custom-commands` and `agent-board-automation-rules` skills: rewrote their frontmatter `description` to fit the Agent Skills spec's 1,024-character limit (over by 9–221 chars at measurement; an earlier, much larger overage — e.g. `agent-board-mcp-essentials` at 3,323 chars across 11 commits — had already been trimmed by prior work before this pass started). Kept every behavioral detail already present in each skill's body, and replaced the longest enumerations with generalized intent categories rather than cutting content. Requested via an Agent Board card from the agent-board project.
+
+### Added
+
+- `scripts/validate-skills.py`: added a check that `description` is at most 1,024 characters, so a skill over the Agent Skills spec's limit (and liable to be truncated in Claude Code's skill listing, dropping trailing trigger text) fails validation instead of shipping silently.
+- `README.md`: documented the new `description` length check in the "Validating skills" section.
+
+## [2026-12-23]
+
 ### Removed
 
 - `agent-board-custom-commands`, `agent-board-secrets` and `agent-board-mcp-essentials` skills: dropped every mention of scoping a command or a secret to one child repo of a monolith project (`repoId`, `list_project_repos`, the project-local-secret repo-scope fallback section). Migration `0138_drop_project_repos.sql` in the Agent Board project removed the `agent_board.project_repos` table entirely and every `repoId`/`p_repo_id` parameter that referenced it — `list_project_repos` no longer exists, `set_column_actions` lost its `subpath` parameter, and `set_project_secret`/`propose_project_secret`/`create_project_command` lost their `repoId` parameter. Requested via an Agent Board card from the agent-board project.
