@@ -105,13 +105,13 @@ If an equivalent approved template already exists, invoke it with `run_project_c
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
-// -> an approved "db-migrate" template already covers this
+// -> an approved "deploy-staging" template already covers this
 
 run_project_command({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
   "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441", // optional — omit it from a card-less session
-  "templateName": "db-migrate",
-  "args": { "target": "latest" }
+  "templateName": "deploy-staging",
+  "args": { "env": "staging" }
 })
 ```
 
@@ -121,7 +121,12 @@ A proposed template is born `pending` by default — but if you pass this card's
 
 See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full command-template workflow: invoking with `run_project_command`, the exact `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax, fixing an existing template with `update_project_command`/`update_user_command` instead of proposing a near-duplicate, and the project-command vs. user-command distinction.
 
-A card session must never invoke a template that applies a migration for real (`dryRun="false"` or equivalent) — this may already be technically blocked when the template has `columnActionOnly: true`, but don't rely on that flag's absence as permission: when `list_project_commands`/`list_user_commands` lists a dedicated dry-run template (e.g. `pg-migrate-dryrun`), always use that one from a card session. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
+A card session must never apply a migration for real — only ever dry-run it. Projects express the dry run two different ways, and conflating them is how a card session ends up applying one by accident, so check `argsSchema` via `list_project_commands`/`list_user_commands` before invoking anything migration-related:
+
+- **A dedicated dry-run template** (e.g. a separate `pg-migrate-dryrun` alongside a real-apply `pg-migrate`): always call the dry-run-named template from a card session, never the real-apply one. This may already be technically blocked when the real-apply template has `columnActionOnly: true`, but don't rely on that flag's absence as permission.
+- **Dry run as an argument of the same template** (e.g. a single `pg-migrate` template whose `argsSchema` declares a `dryRun` arg): omitting that argument, or passing a falsy value for it, can apply the migration for real. Always pass it explicitly, e.g. `run_project_command({ "projectId": "...", "templateName": "pg-migrate", "args": { "dryRun": "true" } })`.
+
+When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
 
 ## Need to group several independent projects visually → the Project Group tools, never `create_project`'s old `children`
 
@@ -181,7 +186,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
 | Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
-| About to apply a migration from a card session | Use the dedicated dry-run template (e.g. `pg-migrate-dryrun`) when one is listed | Invoking a real-apply template yourself, or assuming no `columnActionOnly` means it's allowed |
+| About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
 | Creating a project, or archiving a card | `create_project`, `archive_card` | Asking a human to do it in the UI, or the `add_card_label`+`move_card` archive combo |
 | Need to group several independent projects visually | `create_project_group`/`add_project_to_group`/`list_project_groups`/etc. | Passing `children` to `create_project` — removed (migration 0132) |

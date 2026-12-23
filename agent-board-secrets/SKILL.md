@@ -162,9 +162,11 @@ the hood), the pending state clears on its own; no separate checkbox or unlock s
 Only a handful of call sites ever receive resolved secret values: a `start_live_preview` dev
 server spawn and a column action ("before"/"after"). The Claude Code CLI session running this card
 never receives secrets automatically, by design — if a task needs a secret for something beyond
-those spawns (e.g. running a migration yourself), the fix is a dedicated column action (or an
-approved custom command via `{{secret_env:NAME}}`/`{{secret:NAME}}`), not a way to read the vault
-directly — no such tool exists.
+those spawns (e.g. a seed/maintenance script), the fix is a dedicated column action (or an approved
+custom command via `{{secret_env:NAME}}`/`{{secret:NAME}}`), not a way to read the vault directly —
+no such tool exists. A migration specifically is never run for real from a card session this way —
+see [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for why, and for the
+dry-run-only path that is allowed.
 
 ## Removing a secret → revoke or unlink, matched to its kind
 

@@ -13,10 +13,12 @@ Before reaching for a raw shell command that is likely to recur (a migration, a 
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
-// -> an approved "db-migrate" template already covers this — use it, don't shell out
+// -> an approved "deploy-staging" template already covers this — use it, don't shell out
 ```
 
 If an equivalent **approved** template exists, invoke it with `run_project_command` — never run the raw shell command yourself just because you could. Running it yourself sidesteps the entire reason this system exists: a template's secret placeholders are resolved only on the runner, right before execution, and never reach the agent in plaintext; the raw-shell shortcut typically means you'd need that plaintext value yourself to do the equivalent by hand.
+
+A migration template is a special case of this: from a card session, invoke it only in dry-run form (a dedicated dry-run template, or the real template with its dry-run arg passed explicitly) — never the real-apply form. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the two template shapes and why a card session must never apply a migration for real.
 
 ## Invoking an approved template → `run_project_command`, after checking `argsSchema`
 
