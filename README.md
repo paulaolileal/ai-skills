@@ -66,7 +66,7 @@ ai-skills/
 
 ## Validating skills
 
-`scripts/validate-skills.py` checks that every `<skill>/SKILL.md` has a valid frontmatter block (for example, an unquoted `: ` inside `description` breaks parsing), non-empty `name`/`description`, and a `name` matching the folder. It has no external dependencies (the runners that execute it have no pip/ensurepip), so it only supports the flat two-field `name`/`description` frontmatter actually used in this repo, not arbitrary YAML:
+`scripts/validate-skills.py` checks that every `<skill>/SKILL.md` has a valid frontmatter block (for example, an unquoted `: ` inside `description` breaks parsing), non-empty `name`/`description`, a `name` matching the folder, and a `description` of at most 1,024 characters (the [Agent Skills spec's limit](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview); Claude Code also truncates a longer description in the skill listing, dropping any trigger text near the end). It has no external dependencies (the runners that execute it have no pip/ensurepip), so it only supports the flat two-field `name`/`description` frontmatter actually used in this repo, not arbitrary YAML:
 
 ```bash
 python3 scripts/validate-skills.py
