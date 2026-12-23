@@ -21,7 +21,7 @@ Before drawing anything, read the **destination repository's** own design system
 - Tailwind config (`tailwind.config.*`), CSS variables / theme tokens, global stylesheet.
 - Existing components in the repo (buttons, cards, inputs, nav) — match their shapes, spacing, and naming instead of inventing new ones.
 
-Then load the `frontend-design` and `artifact-design` skills before publishing — they cover aesthetic direction and Artifact-specific design fundamentals. Skipping this and defaulting to generic styling defeats the point of the prototype: a reviewer approving something that doesn't resemble the real app isn't approving anything useful.
+Then load the `frontend-design` skill and call the claude-artifacts MCP's `guide` tool (`topic: "design"`) before publishing — together they cover aesthetic direction and Artifact-specific design fundamentals. Skipping this and defaulting to generic styling defeats the point of the prototype: a reviewer approving something that doesn't resemble the real app isn't approving anything useful.
 
 ## 3. Screenshot-adjustment case: interactive pin annotation
 
@@ -32,7 +32,7 @@ When the card is about adjusting an existing screen (print attached, asking for 
 3. Opens a text field per pin for the reviewer to describe what should change at that spot.
 4. Persists every pin (position + number + text) so it survives a page reload and so you can read it back later.
 
-Persistence must use the Artifact's `db` runtime capability — load the `artifact-capabilities` skill **before** declaring the capability or writing any `window.claude.*` call. Do not build a separate annotation widget inside Agent Board itself; the Artifact's own `db` is the mechanism (see "Why Artifact, not a custom viewer" below).
+Persistence must use the Artifact's `db` runtime capability — call the claude-artifacts MCP's `describe_capabilities` tool **before** declaring the capability or writing any `window.claude.*` call. Do not build a separate annotation widget inside Agent Board itself; the Artifact's own `db` is the mechanism (see "Why Artifact, not a custom viewer" below).
 
 For this case, the `note` passed to `publish_prototype` must ask the reviewer to **mark adjustment points**, not to approve a finished result — the prototype at this stage is a blank canvas for feedback, not something to sign off on yet.
 
