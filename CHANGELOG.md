@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-automation-rules` and `agent-board-using-card` skills: rewrote every passage phrased as a diff against a previous version of the system ("now", "anymore", "no longer", "the old `children`/monolith model", "long-standing behavior, kept for backward compatibility", migration numbers) as a plain statement of the current rule and its reason. The removed comparisons referenced a prior state the model running a session never saw, so they cost context on every load without conveying anything a session could act on — the rule and its rationale (e.g. existing monolith projects keep working, `create_project` rejects `children`, `create_card` is server-enforced to stay inside its own project) are kept, just stated directly. Audited with the `claude-api` skill's `prompt-audit` (target: Claude Sonnet 5) before committing, per this repo's `CLAUDE.md`; no further findings.
+- `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-custom-commands` and `agent-board-automation-rules` skills: rewrote their frontmatter `description` to fit the Agent Skills spec's 1,024-character limit (over by 9–221 chars at measurement; an earlier, much larger overage — e.g. `agent-board-mcp-essentials` at 3,323 chars across 11 commits — had already been trimmed by prior work before this pass started). Kept every behavioral detail already present in each skill's body, and replaced the longest enumerations with generalized intent categories rather than cutting content. Requested via an Agent Board card from the agent-board project.
+
+### Added
+
+- `scripts/validate-skills.py`: added a check that `description` is at most 1,024 characters, so a skill over the Agent Skills spec's limit (and liable to be truncated in Claude Code's skill listing, dropping trailing trigger text) fails validation instead of shipping silently.
+- `README.md`: documented the new `description` length check in the "Validating skills" section.
 
 ## [2026-12-23]
 

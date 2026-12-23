@@ -6,7 +6,11 @@ Checks, per skill:
   * the block parses as a flat `key: value` mapping (catches unquoted
     `: ` inside values, unterminated quotes, etc.);
   * `name` and `description` are non-empty strings;
-  * `name` matches the skill's folder name.
+  * `name` matches the skill's folder name;
+  * `description` is at most 1,024 characters (the Agent Skills spec's limit;
+    see https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+    — Claude Code also truncates a longer description in the skill listing,
+    which drops any trigger text placed near the end).
 
 Exits with status 1 and lists every problem found; exits 0 otherwise.
 
@@ -25,6 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):[ \t]*(.*)$")
 PLAIN_SCALAR_BAD_START = set("-?:,[]{}#&*!|>'\"%@`")
+MAX_DESCRIPTION_LENGTH = 1024
 
 
 def _parse_scalar(raw: str) -> "str | None":
@@ -99,6 +104,12 @@ def validate(skill_file: Path) -> list[str]:
             problems.append(f"`{key}` is missing or empty")
     if isinstance(data.get("name"), str) and data["name"] != skill_file.parent.name:
         problems.append(f"`name` ({data['name']}) does not match folder ({skill_file.parent.name})")
+    description = data.get("description")
+    if isinstance(description, str) and len(description) > MAX_DESCRIPTION_LENGTH:
+        problems.append(
+            f"`description` is {len(description)} characters, over the "
+            f"{MAX_DESCRIPTION_LENGTH}-character limit"
+        )
     return problems
 
 
