@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `agent-board-mcp-essentials`, `agent-board-secrets`, `agent-board-automation-rules` and `agent-board-using-card` skills: rewrote every passage phrased as a diff against a previous version of the system ("now", "anymore", "no longer", "the old `children`/monolith model", "long-standing behavior, kept for backward compatibility", migration numbers) as a plain statement of the current rule and its reason. The removed comparisons referenced a prior state the model running a session never saw, so they cost context on every load without conveying anything a session could act on — the rule and its rationale (e.g. existing monolith projects keep working, `create_project` rejects `children`, `create_card` is server-enforced to stay inside its own project) are kept, just stated directly. Audited with the `claude-api` skill's `prompt-audit` (target: Claude Sonnet 5) before committing, per this repo's `CLAUDE.md`; no further findings.
+
+## [2026-12-23]
+
 ### Removed
 
 - `agent-board-custom-commands`, `agent-board-secrets` and `agent-board-mcp-essentials` skills: dropped every mention of scoping a command or a secret to one child repo of a monolith project (`repoId`, `list_project_repos`, the project-local-secret repo-scope fallback section). Migration `0138_drop_project_repos.sql` in the Agent Board project removed the `agent_board.project_repos` table entirely and every `repoId`/`p_repo_id` parameter that referenced it — `list_project_repos` no longer exists, `set_column_actions` lost its `subpath` parameter, and `set_project_secret`/`propose_project_secret`/`create_project_command` lost their `repoId` parameter. Requested via an Agent Board card from the agent-board project.

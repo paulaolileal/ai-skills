@@ -1,6 +1,6 @@
 ---
 name: agent-board-using-card
-description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, now server-enforced to stay inside that card's own project).
+description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
 ---
 
 # Agent Board — Using Card Fields
@@ -95,7 +95,7 @@ create_card({
 
 ### `callerCardId` — enforces `create_card` stays inside its own project
 
-Pass your own card's `cardId` as `callerCardId` whenever you call `create_card` from a card session (omit it only from a standalone/ad-hoc terminal, which has no "own project" to enforce against). This isn't just provenance for `cancel_card` to verify later — the server now **rejects** the call outright if `projectId` doesn't match `callerCardId`'s own project, pointing at `request_card_in_project` instead. There's no `instructions` of your own detailed enough to work around it: a card session can never create a card directly in a different project. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full `create_card` vs. `request_card_in_project` decision and this enforcement's rationale.
+Pass your own card's `cardId` as `callerCardId` whenever you call `create_card` from a card session (omit it only from a standalone/ad-hoc terminal, which has no "own project" to enforce against). This isn't just provenance for `cancel_card` to verify later — the server **rejects** the call outright if `projectId` doesn't match `callerCardId`'s own project, pointing at `request_card_in_project` instead. There's no `instructions` of your own detailed enough to work around it: a card session can never create a card directly in a different project. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full `create_card` vs. `request_card_in_project` decision and this enforcement's rationale.
 
 ```json
 create_card({

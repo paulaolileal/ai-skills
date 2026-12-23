@@ -12,8 +12,8 @@ admin/owner-only — RLS rejects anyone else, regardless of what the agent's own
 
 ## `triggerType`: reacting to an event vs firing on a schedule
 
-`triggerType` defaults to `"event"` — the long-standing behavior, kept for backward compatibility
-with every rule created before `"schedule"` existed:
+`triggerType` defaults to `"event"`, since reacting to a board event is the common case; pick
+`"schedule"` explicitly when what you actually want is a clock, not an event:
 
 - `"event"` (default) — the rule fires when one of `eventTypes` (or `"*"` for any) is published on
   the bus, and its optional `conditions` (column/priority/labelNames/actor/source — each field's

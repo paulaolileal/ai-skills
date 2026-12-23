@@ -7,8 +7,8 @@ description: This skill should be used whenever Agent Board MCP's secret tools a
 
 Agent Board stores secret values encrypted (Supabase Vault) and resolves them **only inside the
 runner**, right before it spawns a dev server preview (via `start_live_preview` — see
-[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md), there is no "revisao"
-column anymore) or a column action (build/test/deploy/etc). No MCP tool — not
+[`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md); there is no "revisao"
+column) or a column action (build/test/deploy/etc). No MCP tool — not
 `list_project_secrets`, not even `set_project_secret` right after you set the value — ever returns
 a secret's plaintext. The Claude Code CLI session itself (this session) never receives resolved
 secrets automatically either; only those runner-controlled spawns do. That design only holds if
