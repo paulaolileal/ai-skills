@@ -20,9 +20,17 @@ with every rule created before `"schedule"` existed:
   own array is OR'd, the fields themselves are AND'd) all match. Use this for "when this specific
   thing happens on a card (or project-wide), do that".
 - `"schedule"` — the rule fires on a clock instead of reacting to anything. It takes `scheduleCron`
-  (cron expression) and `scheduleTimezone` instead of `eventTypes`/`conditions` — passing
-  `eventTypes`/`conditions` alongside `"schedule"`, or omitting `scheduleCron`/`scheduleTimezone`
-  with `"event"` (or its default), is a contradiction the tool rejects.
+  (cron expression) and `scheduleTimezone` instead of `eventTypes`/`conditions` — both are
+  **required** when `triggerType` is `"schedule"` (the tool rejects a schedule rule missing
+  either). The reverse is not an error: `eventTypes`/`conditions` passed alongside `"schedule"` are
+  not rejected, just silently **ignored** — don't rely on them to narrow when a schedule rule
+  fires, the cron expression is the only gate. Likewise `scheduleCron`/`scheduleTimezone` are
+  ignored (not rejected) when `triggerType` is `"event"` (or its default) — there's no need to
+  omit them defensively, they simply have no effect there.
+
+`scheduleCron` must leave at least **15 minutes** between two consecutive occurrences — the server
+validates this and rejects a tighter cadence (e.g. `"* * * * *"`), a deliberate floor against a
+typo running the rule in a near-infinite loop.
 
 Prefer `"schedule"` whenever the real requirement is "every Monday at 9am" / "once a day" rather
 than "whenever X happens" — don't fake a schedule by picking an event that merely happens to occur
@@ -49,8 +57,8 @@ check `nextRunAt` on a schedule rule to confirm it's actually queued to fire whe
 
 ## `create_card` as an action with no fixed target card
 
-Every other action type (`move_card`, `add_label`, `remove_label`, `set_priority`, `add_comment`)
-mutates a card the rule is already anchored to — the card whose event triggered the rule, or the
+Every other action type (`move_card`, `add_label`, `remove_label`, `set_priority`, `add_comment`,
+`apply_prompt_preset`) mutates a card the rule is already anchored to — the card whose event triggered the rule, or the
 `cardId` passed to `run_automation_rule`. `create_card` is different: it doesn't need an existing
 card to act on, because it makes a new one. That's what makes it the natural **first action of a
 schedule rule** (schedule rules have no triggering card at all) or of a project-level event rule

@@ -137,9 +137,7 @@ followed by:
 ```json
 add_manual_actions({
   "cardId": "bb8477c2-6ad5-4005-b23e-776219c4a0e8",
-  "actions": [{
-    "description": "Fill in the real value of STRIPE_SECRET_KEY in the project's Secrets tab"
-  }]
+  "texts": ["Fill in the real value of STRIPE_SECRET_KEY in the project's Secrets tab"]
 })
 ```
 
