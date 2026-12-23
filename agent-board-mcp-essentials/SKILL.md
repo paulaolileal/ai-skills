@@ -39,7 +39,7 @@ Don't assume these tools require being "inside" a card session to work. A plain 
 
 ## Task too big for one session → split into subcards
 
-If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first.
+If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
@@ -130,7 +130,7 @@ When a template's `argsSchema`/description leaves any doubt about which shape it
 
 ## Need to group several independent projects visually → the Project Group tools, never `create_project`'s `children`
 
-There is no "monolith project" model: `create_project` does not accept `children` (one project container holding several independent child repos, with no `.git` at the container root), and there is no repo-scoped anything — no `list_project_repos` tool, no `subpath` parameter on `set_column_actions`, no `repoId`/`p_repo_id` parameter on `set_project_secret`/`propose_project_secret`/`create_project_command`. Only project-wide scope exists. A monolith project created before this applied keeps working as-is; this only affects creating a new one.
+There is no "monolith project" model: `create_project` does not accept `children` (one project container holding several independent child repos, with no `.git` at the container root), and there is no repo-scoped anything — no `list_project_repos` tool, no `subpath` parameter on `set_column_actions`, no `repoId`/`p_repo_id` parameter on `set_project_secret`/`propose_project_secret`/`create_project_command`. Only project-wide scope exists. Existing monolith projects keep working as-is.
 
 To group several already-independent projects under one visual umbrella instead (e.g. an "API" project and a "WEB" project that ship together), use the seven Project Group tools:
 
@@ -174,6 +174,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | In a standalone ad-hoc terminal and the task involves a code change | `create_card` describing the change, so it goes through the normal column/deploy flow | Editing the code directly there — no card means no path to "Aguardando deploy"/publish |
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
+| Created a queue of chained cards in the backlog | `reorder_backlog_cards(projectId, cardIds)` with only those cards, first to run on top | Relying on creation order, or treating the order as a substitute for `prerequisiteCardId` |
 | A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
 | A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded/actually delegable | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |

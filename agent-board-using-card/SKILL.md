@@ -1,6 +1,6 @@
 ---
 name: agent-board-using-card
-description: This skill should be used before every call to the Agent Board MCP tools `create_card` or `update_card`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
+description: This skill should be used before every call to the Agent Board MCP tools `create_card`, `update_card` or `reorder_backlog_cards`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, ordering a queue of cards in the backlog, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
 ---
 
 # Agent Board — Using Card Fields
@@ -34,6 +34,21 @@ create_card({
 ```
 
 To remove a prerequisite on an existing backlog card, pass `prerequisiteCardId: null` via `update_card`.
+
+### `reorder_backlog_cards` — order of the backlog queue
+
+`reorder_backlog_cards(projectId, cardIds)` sets the manual order of the `backlog` column, the same order a human sets by drag-and-drop on the board; the first id goes on top. Typical use: after creating a queue of cards chained with `prerequisiteCardId`, put them in execution order. The order only arranges the column and gates nothing, so the chain still needs `prerequisiteCardId`.
+
+- The listed cards are rearranged among the positions they already occupy; unlisted cards don't move. List only the cards you just created, so the queue is ordered without jumping ahead of priorities a human set. Listing every backlog card redefines the whole column.
+- It takes at least 2 ids, without repetition, all of them in this project's backlog.
+- Only the backlog is reorderable this way. The order of the `desenvolvimento` queue is set by humans on the board.
+
+```json
+reorder_backlog_cards({
+  "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
+  "cardIds": ["<first-to-run>", "<second>", "<third>"]
+})
+```
 
 ### `prototypeFirst` — visual prototype gate
 
@@ -154,6 +169,7 @@ add_card_comment({
 | --- | --- | --- |
 | Card B must wait for card A | `prerequisiteCardId` | "pré-requisito: card A" |
 | Card B must wait for card A's real effect (e.g. a migration actually applied), not just A's code being ready | `prerequisiteRequiresDeploy: true` (with `prerequisiteCardId`) | "só rodar depois que a migration do card A for aplicada de verdade" |
+| Execution order of a queue of backlog cards | `reorder_backlog_cards` (order only; dependency stays in `prerequisiteCardId`) | "executar depois do card A", numbering titles "1/3", "2/3" |
 | Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
 | Urgency | `priority` | "[URGENTE]" in the title |
 | Type/category | `labels` | "tipo: bug" in the instructions |
