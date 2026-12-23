@@ -60,7 +60,7 @@ If you worded an item wrong, or later realize it's unnecessary, a duplicate, or 
 
 ## Need another of your own projects to act → `request_card_in_project`, never `add_manual_actions` or the public ingestion endpoint
 
-When the real next step isn't something you or a human on *this* project can do, but something a **different project of the same user** needs to do — provisioning/DNS/opening a port on an infra project, or reporting a bug/missing feature in some tool you yourself rely on (the Agent Board ecosystem included) — don't register it as `add_manual_actions` (that tool is for a human acting on *this* card, not for routing work to another project) and don't reach for the public ingestion endpoint (`POST /api/public/report` — that one is for third-party products authenticated by a project API key, not for a project talking to another project of its own owner). Call `request_card_in_project(targetProjectId, title, description, labelName?, priority?, callerCardId?)` instead.
+When the real next step isn't something you or a human on *this* project can do, but something a **different project of the same user** needs to do — provisioning/DNS/opening a port on an infra project, or reporting a bug/missing feature in some tool you yourself rely on (the Agent Board ecosystem included) — don't register it as `add_manual_actions` (that tool is for a human acting on *this* card, not for routing work to another project) and don't reach for the public ingestion endpoint (`POST /api/public/report` — that one is for third-party products authenticated by a project API key, not for a project talking to another project of its own owner). Call `request_card_in_project(projectId, targetProjectId, title, description, labelName?, priority?, callerCardId?)` instead — `projectId` is your own project's id (the one making the request), not the target's.
 
 The tool runs inside your own RLS-scoped session, so it can only succeed against a project the same user is also a member of — there's no separate permission table to configure. `description` is free text; it becomes the created card's **initial comment**, never its instructions — the tool has no `instructions` field at all, so don't try to pass one. Pass your own card's id as `callerCardId` (same convention `create_card` already uses) so the new card's provenance links back to you. The created card lands in `backlog` with `pendingPromptReview: true` and the fixed label `requested-by-project`, exactly like any other card awaiting triage.
 
@@ -105,21 +105,28 @@ If an equivalent approved template already exists, invoke it with `run_project_c
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
-// -> an approved "db-migrate" template already covers this
+// -> an approved "deploy-staging" template already covers this
 
 run_project_command({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
   "cardId": "3441c8fd-dd93-4b5a-a43b-c46dbb555441", // optional — omit it from a card-less session
-  "templateName": "db-migrate",
-  "args": { "target": "latest" }
+  "templateName": "deploy-staging",
+  "args": { "env": "staging" }
 })
 ```
 
-Why this matters beyond avoiding duplicates: approved templates are how this project keeps secrets out of agent-visible text. A template's `argv` can reference `{{secret:NAME}}`/`{{secret_env:NAME}}` placeholders that only the runner resolves at execution time — the agent proposing or invoking the template never sees the secret value. Running the "equivalent" raw shell command yourself instead sidesteps that protection and typically means you'd need the secret value in plain text to do it. Only propose a new template (`create_project_command`/`create_user_command`) when no existing one covers the case, and expect it to need human approval before it's runnable via `run_project_command`.
+Why this matters beyond avoiding duplicates: approved templates are how this project keeps secrets out of agent-visible text. A template's `argv` can reference `{{secret:NAME}}`/`{{secret_env:NAME}}` placeholders that only the runner resolves at execution time — the agent proposing or invoking the template never sees the secret value. Running the "equivalent" raw shell command yourself instead sidesteps that protection and typically means you'd need the secret value in plain text to do it. Only propose a new template (`create_project_command`/`create_user_command`) when no existing one covers the case.
+
+A proposed template is born `pending` by default — but if you pass this card's own `cardId` into `create_project_command`/`create_user_command` and this card's effective execution mode is **autonomous**, the server approves the template immediately instead of waiting for a human, since nothing else grants approval on an autonomous card's behalf. This is a real approval gate, not a loophole to lean on: never pass `cardId` specifically *in order to* skip human review of a sensitive template. For any template that can apply a real, irreversible change (a migration's real apply, a destructive deploy step, anything not safely re-runnable) — autonomous card or not — propose it with `columnActionOnly: true`, so it can only ever run through a column action's own flow (`set_column_actions`) and never directly via `run_project_command` or an automation rule, regardless of its approval status. See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full `columnActionOnly` behavior.
 
 See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full command-template workflow: invoking with `run_project_command`, the exact `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax, fixing an existing template with `update_project_command`/`update_user_command` instead of proposing a near-duplicate, and the project-command vs. user-command distinction.
 
-A card session must never invoke a template that applies a migration for real (`dryRun="false"` or equivalent) — this may already be technically blocked when the template has `columnActionOnly: true`, but don't rely on that flag's absence as permission: when `list_project_commands`/`list_user_commands` lists a dedicated dry-run template (e.g. `pg-migrate-dryrun`), always use that one from a card session. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
+A card session must never apply a migration for real — only ever dry-run it. Projects express the dry run two different ways, and conflating them is how a card session ends up applying one by accident, so check `argsSchema` via `list_project_commands`/`list_user_commands` before invoking anything migration-related:
+
+- **A dedicated dry-run template** (e.g. a separate `pg-migrate-dryrun` alongside a real-apply `pg-migrate`): always call the dry-run-named template from a card session, never the real-apply one. This may already be technically blocked when the real-apply template has `columnActionOnly: true`, but don't rely on that flag's absence as permission.
+- **Dry run as an argument of the same template** (e.g. a single `pg-migrate` template whose `argsSchema` declares a `dryRun` arg): omitting that argument, or passing a falsy value for it, can apply the migration for real. Always pass it explicitly, e.g. `run_project_command({ "projectId": "...", "templateName": "pg-migrate", "args": { "dryRun": "true" } })`.
+
+When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
 
 ## Need to group several independent projects visually → the Project Group tools, never `create_project`'s `children`
 
@@ -171,7 +178,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded/actually delegable | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Pushing the branch (`git push`) | Nothing — it's the human's standing step at review/merge time | Adding it as a manual action, even under your own no-push policy |
-| Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(targetProjectId, title, description, ...)` | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
+| Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(projectId, targetProjectId, title, description, ...)` | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
 | `create_card` from a card session, targeting a different project | Don't — it's rejected (server-enforced via `callerCardId`'s own project); use `request_card_in_project` instead | Assuming fuller `instructions` can work around the rejection |
 | Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Assuming a pre-configured `dev_command` or "revisao" column still exists |
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
@@ -179,7 +186,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
 | Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
-| About to apply a migration from a card session | Use the dedicated dry-run template (e.g. `pg-migrate-dryrun`) when one is listed | Invoking a real-apply template yourself, or assuming no `columnActionOnly` means it's allowed |
+| About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
 | Creating a project, or archiving a card | `create_project`, `archive_card` | Asking a human to do it in the UI, or the `add_card_label`+`move_card` archive combo |
 | Need to group several independent projects visually | `create_project_group`/`add_project_to_group`/`list_project_groups`/etc. | Passing `children` to `create_project` — not accepted |

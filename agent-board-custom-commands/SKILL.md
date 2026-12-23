@@ -13,10 +13,12 @@ Before reaching for a raw shell command that is likely to recur (a migration, a 
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
-// -> an approved "db-migrate" template already covers this — use it, don't shell out
+// -> an approved "deploy-staging" template already covers this — use it, don't shell out
 ```
 
 If an equivalent **approved** template exists, invoke it with `run_project_command` — never run the raw shell command yourself just because you could. Running it yourself sidesteps the entire reason this system exists: a template's secret placeholders are resolved only on the runner, right before execution, and never reach the agent in plaintext; the raw-shell shortcut typically means you'd need that plaintext value yourself to do the equivalent by hand.
+
+A migration template is a special case of this: from a card session, invoke it only in dry-run form (a dedicated dry-run template, or the real template with its dry-run arg passed explicitly) — never the real-apply form. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the two template shapes and why a card session must never apply a migration for real.
 
 ## Invoking an approved template → `run_project_command`, after checking `argsSchema`
 
@@ -40,7 +42,13 @@ run_project_command({
 
 Only reach for `create_project_command`/`create_user_command` after `list_project_commands`/`list_user_commands` turned up nothing close enough. Proposing a near-duplicate of an existing template (same purpose, slightly different name or args) creates a second thing a human has to review and keep in sync — fix the existing one with `update_project_command`/`update_user_command` instead (see below) when it's close but needs a change.
 
-A newly proposed template is always born `pending` and is **never self-approved** — only a project admin (for `create_project_command`) or the catalog's own owner (for `create_user_command`) can approve it, and only from the UI. There is no MCP tool to approve/reject/revoke — that stays human-only by design, so the agent can propose but never grant itself access to a secret.
+A newly proposed template is born `pending` by default and is **never self-approved outside a deliberate rule** — only a project admin (for `create_project_command`) or the catalog's own owner (for `create_user_command`) can approve a pending one, and only from the UI. There is no MCP tool to approve/reject/revoke a pending template — that stays human-only by design.
+
+The one exception: pass this card's own `cardId` into `create_project_command`/`create_user_command`, and if this card's effective execution mode is **autonomous**, the template is approved immediately instead of waiting `pending` — there's no human attached to an autonomous card to wait for. Omitting `cardId`, or a card running in **assisted** mode, always leaves it `pending` as before. Don't pass `cardId` as a way to dodge review of a sensitive template just because the card happens to be autonomous: for anything that applies a real, irreversible change (a migration's real apply, a destructive deploy step, anything not safely re-runnable), propose it with `columnActionOnly: true` regardless of approval status — see below.
+
+### `columnActionOnly` — gating a template to the deploy flow only
+
+Both `create_project_command`/`create_user_command` (and their `update_*` counterparts) accept `columnActionOnly: boolean` (defaults to `false`). When `true`, `run_project_command` and the automation-rules engine's `run_project_command` action both refuse to run that template — it can only be invoked through a column action's `"command"` entry (`set_column_actions`), e.g. the "deploy" column's own `"after"` action. Use this for a template whose real effect is irreversible and must only ever happen through that column's human-gated flow (a card reaching "Aguardando deploy" and a human confirming), never triggered directly from a card session or an unattended automation rule — approval alone isn't enough protection for that kind of template, since an approved-but-not-`columnActionOnly` one is still directly callable.
 
 ### `argv` — structured array, never a shell string
 
@@ -117,4 +125,6 @@ update_project_command({
 | Secret genuinely needs to be a CLI argument | `{{secret:NAME}}` | Interpolating the plaintext value yourself |
 | Run-time value filled by the caller | `{{arg:NAME}}`, declared in `argsSchema` | Hardcoding the value into `argv` |
 | Need a template usable in another project | `link_user_command_to_project` | Recreating the same template as a project command |
-| Approving, rejecting, or revoking a template | A human, via the UI | Any MCP tool — none exists, by design |
+| Approving, rejecting, or revoking a template | A human, via the UI | Any MCP tool — none exists for a `pending` template, by design |
+| Proposing from an autonomous card (own `cardId` passed) | Template is approved immediately — still propose `columnActionOnly: true` for anything irreversible | Passing `cardId` specifically to dodge human review of a sensitive template |
+| Template can apply a real, irreversible change (real migration apply, destructive deploy step) | `columnActionOnly: true` — only invocable through a column action (`set_column_actions`) | Leaving it `false` and trusting approval alone to gate it |
