@@ -128,11 +128,11 @@ A card session must never apply a migration for real — only ever dry-run it. P
 
 When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
 
-## Need to group several independent projects visually → the Project Group tools, never `create_project`'s `children`
+## A product spanning several repositories → one project per repository, grouped with a Project Group
 
-There is no "monolith project" model: `create_project` does not accept `children` (one project container holding several independent child repos, with no `.git` at the container root), and there is no repo-scoped anything — no `list_project_repos` tool, no `subpath` parameter on `set_column_actions`, no `repoId`/`p_repo_id` parameter on `set_project_secret`/`propose_project_secret`/`create_project_command`. Only project-wide scope exists. Existing monolith projects keep working as-is.
+A project is always exactly one repository: there is no monolith project and no repo-level scope inside a project (secrets, command templates and column actions are project-wide). Represent a multi-repo product as one project per repository and group them.
 
-To group several already-independent projects under one visual umbrella instead (e.g. an "API" project and a "WEB" project that ship together), use the seven Project Group tools:
+To put independent projects under one visual umbrella (e.g. an "API" project and a "WEB" project that ship together), use the seven Project Group tools:
 
 ```json
 create_project_group({
@@ -145,7 +145,7 @@ create_project_group({
 add_project_to_group({ "groupId": "<groupId>", "projectId": "<web-project-id>" })
 list_project_groups()   // -> every group where you're a member of at least one member project
 get_project_group({ "groupId": "<groupId>" })
-update_project_group({ "groupId": "<groupId>", "name": "Checkout v2" }) // an omitted field is left unchanged, never cleared
+update_project_group({ "groupId": "<groupId>", "name": "Checkout v2" }) // an omitted field is left unchanged
 remove_project_from_group({ "groupId": "<groupId>", "projectId": "<web-project-id>" })
 delete_project_group({ "groupId": "<groupId>" })
 ```
@@ -154,13 +154,19 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 
 - **Purely visual/organizational.** A group never shares cards, automation rules, command templates, or secrets between its member projects — each member stays a fully independent project in every other respect.
 - **One group per project, at most.** A project can belong to at most one group at a time; `add_project_to_group` fails with a clear error instead of silently moving it when the project already belongs to another group — remove it from that one first.
-- **No single "group owner" — admin of any member manages the group.** `create_project_group`/`add_project_to_group` require you to be admin of the project being added; `update_project_group`, `delete_project_group`, and the "kick out" half of `remove_project_from_group` require admin of *some* project already in the group, not a dedicated owner role.
-- **Neither tool deletes a project.** `remove_project_from_group` deletes only the membership row; `delete_project_group` cascades only to membership rows, never to the member projects. A group left with zero members is cleaned up automatically — you never need to delete an empty one yourself.
+- **No single "group owner" — permissions come from being admin of projects.** Each write requires:
+  - `create_project_group`: admin of `initialProjectId`.
+  - `add_project_to_group`: admin of the project being added **and** of some project already in the group.
+  - `remove_project_from_group`: admin of the project being removed **or** of another project in the group.
+  - `update_project_group` / `delete_project_group`: admin of some project in the group.
+- **No Project Group tool deletes a project.** `remove_project_from_group` deletes only the membership row; `delete_project_group` cascades only to membership rows, never to the member projects. A group left with zero members is cleaned up automatically — you never need to delete an empty one yourself.
+- `update_project_group` can't clear `description` back to null.
+- The group's icon is chosen only in the UI; no MCP tool sets it.
 - Neither `list_project_groups` nor `get_project_group` returns a member's project name, only its `projectId` — cross-reference against `list_projects` yourself.
 
 ## A few other tools worth knowing about
 
-- `create_project` — create a new project directly instead of asking a human to do it through the UI. Validate what the UI validates before calling it: `gitRemoteUrl` is required, and an SSH-only remote needs no `runnerId`. It does not accept `children` to create a monolith — see the Project Group section above for grouping several independent projects visually instead.
+- `create_project` — create a new project directly instead of asking a human to do it through the UI. Validate what the UI validates before calling it: `gitRemoteUrl` is required, and an SSH-only remote needs no `runnerId`. One project is one repository — see the Project Group section above for a product that spans several.
 - `archive_card` — archives any card (including one created from the UI) in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
 - `list_runners_for_project` — read-only diagnostic listing of a project's runners (online/offline, which one is default). Useful to figure out *why* a card or command isn't running (no default runner, runner offline, ambiguous default) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
 
@@ -190,4 +196,4 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
 | Creating a project, or archiving a card | `create_project`, `archive_card` | Asking a human to do it in the UI, or the `add_card_label`+`move_card` archive combo |
-| Need to group several independent projects visually | `create_project_group`/`add_project_to_group`/`list_project_groups`/etc. | Passing `children` to `create_project` — not accepted |
+| A product spans several repositories, or projects need visual grouping | One project per repository, then `create_project_group`/`add_project_to_group` | One project holding several repositories, or expecting a group to share cards/secrets/commands |
