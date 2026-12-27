@@ -24,7 +24,7 @@ A migration template is a special case of this: from a card session, invoke it o
 
 Before calling `run_project_command`, check the template's `argsSchema` (from `list_project_commands`/`list_user_commands`) to see exactly which `{{arg:NAME}}` slots it declares, then pass a matching value for each one in `args`. `run_project_command` re-checks approval status at call time — it never trusts a status you saw earlier in the conversation — and fails clearly if the template isn't approved or doesn't exist.
 
-`cardId` is **optional**, not a requirement to be inside a card session: pass it when you have one, to run against that card's own runner; omit it (e.g. from a standalone ad-hoc terminal, which has no card at all) and the project's default runner is used instead — falling back to its only registered runner if none is marked default, or a clear error if that's still ambiguous or there's no runner registered (use `list_runners_for_project` to check which).
+`cardId` is **optional**, not a requirement to be inside a card session: pass it when you have one, to run against that card's own runner; omit it (e.g. from a standalone ad-hoc terminal, which has no card at all) and your preferred runner for the project is used instead, else your default runner — falling back to the project's only registered runner if neither applies, or a clear error if that's still ambiguous or there's no runner registered. An offline preferred runner is not skipped here: the call fails as not reachable. Use `list_runners_for_project` to see which runner is preferred/default; the preference is set by the human in the project's settings (no MCP tool).
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })

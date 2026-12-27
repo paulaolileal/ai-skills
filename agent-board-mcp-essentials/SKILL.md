@@ -111,7 +111,7 @@ Once your work on the current card is done, posting the `add_card_comment` summa
 
 Before running a shell command that's likely to recur (a migration, a deploy, a seed/maintenance script, anything you'd otherwise reach for `run_project_command`'s shell equivalent to do by hand) — or before proposing a brand-new command template — call `list_project_commands` and `list_user_commands` first. These list every command template already proposed or approved for this project (plus the project owner's personal catalog linked to it), without filtering out pending ones, specifically so you can avoid proposing a near-duplicate of something that already exists.
 
-If an equivalent approved template already exists, invoke it with `run_project_command` instead of running the raw shell command yourself or creating a new template. `cardId` is **optional**: pass it when you have one, to run the command against that card's own runner; from a card-less session (e.g. a standalone ad-hoc terminal), omit it — the project's default runner is used instead (falling back to its only registered runner if none is marked default, or a clear error if that's still ambiguous or there's no runner at all):
+If an equivalent approved template already exists, invoke it with `run_project_command` instead of running the raw shell command yourself or creating a new template. `cardId` is **optional**: pass it when you have one, to run the command against that card's own runner; from a card-less session (e.g. a standalone ad-hoc terminal), omit it — your preferred runner for the project is used, else your default runner (falling back to the project's only registered runner if neither applies, or a clear error if that's still ambiguous or there's no runner at all):
 
 ```json
 list_project_commands({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
@@ -178,7 +178,9 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 
 - `create_project` — create a new project directly instead of asking a human to do it through the UI. Validate what the UI validates before calling it: `gitRemoteUrl` is required, and an SSH-only remote needs no `runnerId`. One project is one repository — see the Project Group section above for a product that spans several.
 - `archive_card` — archives any card (including one created from the UI) in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
-- `list_runners_for_project` — read-only diagnostic listing of a project's runners (online/offline, which one is default). Useful to figure out *why* a card or command isn't running (no default runner, runner offline, ambiguous default) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
+- `list_runners_for_project` — read-only diagnostic listing of your runners for a project: `isDefault`, `isProjectPreferred`, checkout and skills-sync status, plus your runners not registered there. Useful to figure out *why* a card or command isn't running (wrong runner picked, clone stuck or failed, no default to break a tie) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
+
+  A card's runner is chosen in this order: the card's own pinned runner → the runner it already started on (a started card stays there, and waits if that runner is offline) → the user's preferred runner for the project → their default runner → their other runners. The preferred runner is not a pin: if it is offline, an unstarted card goes to the next one. The human sets this preference in the project's settings in the UI; no MCP tool sets it, so ask them when it needs to change.
 
 ## Quick reference
 

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `agent-board-mcp-essentials` and `agent-board-custom-commands` skills: documented the per-project preferred runner (runner choice order, `isProjectPreferred` in `list_runners_for_project`, its effect on a card-less `run_project_command`, and that only a human can set it). Also dropped the claim that `list_runners_for_project` reports online/offline, which it does not. Requested via an Agent Board card from another project.
+
 - `agent-board-mcp-essentials` skill: a card session now ends with a clean `git status` (commit what belongs to the delivery, remove its own temporaries), because the runner no longer merges a worktree with uncommitted files and "Publicar" sends nothing while a card is pending. Applies from the next published runner version. Requested via an Agent Board card from another project.
 
 ## [2026-12-27]
