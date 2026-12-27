@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Ported the skill validator from Python (`scripts/validate-skills.py`) to Node (`scripts/validate-skills.mjs`), with the same checks and messages, because the deploy-column action failed on the Windows runner, where `python3` is the Microsoft Store alias. `agent-board-project-onboarding` skill: example command updated.
+
 ### Added
 
 - `agent-board-mcp-essentials` and `agent-board-custom-commands` skills: documented the per-project preferred runner (runner choice order, `isProjectPreferred` in `list_runners_for_project`, its effect on a card-less `run_project_command`, and that only a human can set it). Also dropped the claim that `list_runners_for_project` reports online/offline, which it does not. Requested via an Agent Board card from another project.

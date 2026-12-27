@@ -1,5 +1,5 @@
 # Architecture Decisions
 
-## `scripts/validate-skills.py` has no external dependencies
+## The skill validator runs on Node with no external dependencies
 
-The deploy-column runners for this project have no `pip`/`ensurepip` (and no path to get one), so a PyYAML requirement made the "before" action on the `deploy` column fail outright. The script now parses the flat `name`/`description` frontmatter with a small hand-rolled scalar parser instead of PyYAML. Do not reintroduce a PyYAML (or other pip-installed) dependency into this script; if SKILL.md frontmatter ever needs real nested YAML, that requires either vendoring a pure-stdlib parser or getting PyYAML onto the runner image first.
+`scripts/validate-skills.mjs` is the `before` action of the `deploy` column, so it has to run on every runner, Windows and Linux. It replaced a Python version because Python is not reliably there: on Windows `python3` can be the Microsoft Store alias, and the Linux runners have no `pip`/`ensurepip`. It parses the flat `name`/`description` frontmatter with a small hand-rolled scalar parser. Keep it free of npm packages; real nested YAML would require vendoring a parser.

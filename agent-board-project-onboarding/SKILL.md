@@ -55,7 +55,7 @@ set_column_actions({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",
   "column": "deploy",
   "actions": [
-    { "kind": "shell", "name": "Validando frontmatter das skills", "timing": "before", "command": "python3 scripts/validate-skills.py" }, // the existing entry, carried forward
+    { "kind": "shell", "name": "Validando frontmatter das skills", "timing": "before", "command": "node scripts/validate-skills.mjs" }, // the existing entry, carried forward
     { "kind": "shell", "name": "Build", "timing": "before", "command": "npm run build" } // the new one
   ]
 })
