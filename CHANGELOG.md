@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `agent-board-mcp-essentials` skill: a card session now ends with a clean `git status` (commit what belongs to the delivery, remove its own temporaries), because the runner no longer merges a worktree with uncommitted files and "Publicar" sends nothing while a card is pending. Applies from the next published runner version. Requested via an Agent Board card from another project.
+
+## [2026-12-27]
+
+### Added
+
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: documented the Agent Board MCP tool `reorder_backlog_cards(projectId, cardIds)`, used to put a queue of chained cards in execution order in the backlog without jumping ahead of priorities set by humans. Requested via an Agent Board card from another project.
 
 ### Changed

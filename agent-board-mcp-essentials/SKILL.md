@@ -66,6 +66,16 @@ The tool runs inside your own RLS-scoped session, so it can only succeed against
 
 **`create_card` enforces this on the server, not just as a documented convention**: when you pass your own `callerCardId` to `create_card` (i.e. you're calling it from inside a card session, not a standalone ad-hoc terminal), the server resolves that card's own project and **rejects the call** if the `projectId` you passed doesn't match it — the error message points at `request_card_in_project` as the correct path. There's no way around this by writing fuller `instructions` of your own: a card session can never create a card directly in a different project, full stop. Always pass your own `cardId` as `create_card`'s `callerCardId` when calling it from a card session, both for this check and so `cancel_card` can later verify you created the card yourself — omitting it would (incorrectly) make the call look like it came from a card-less ad-hoc terminal, which is the one case still allowed to target any project it's a member of (it has no "own project" to pin the new card to).
 
+## Before finishing → leave `git status` clean
+
+End the card's work with nothing left uncommitted in the worktree. The runner doesn't merge a worktree that has uncommitted files into the base branch, and "Publicar" sends nothing while any card is still pending — so one leftover file holds back your own delivery and everything else waiting to be published.
+
+Run `git status` as the last repository step and resolve every entry it lists:
+
+- Part of the delivery (source, tests, docs, changelog, or a change to the project's `CLAUDE.md`, even one you didn't make) → commit it.
+- A temporary artifact your own work produced (scratch scripts, logs, dumps, screenshots, build output) → delete it, or add it to `.gitignore` and commit that when the project will keep regenerating it.
+- A file you didn't create and can't place → don't delete it; say what it is in the summary comment so a human can decide.
+
 ## Before finishing → post a summary via `add_card_comment`, never inside `instructions`
 
 Before ending the session, post a short comment on the card (`add_card_comment`) summarizing what was done — so the project's humans get visibility without having to open this terminal or replay the whole session transcript.
@@ -74,7 +84,7 @@ Never write that summary into `instructions` instead. `instructions` is the card
 
 ## Finished a significant chunk of work → `start_live_preview`, and `stop_live_preview` before ending the session
 
-There is no "revisao" column and no pre-configured `dev_command` — nothing spins up a preview for you automatically when a card moves. Once you've finished a significant, demoable part of the work (not necessarily the whole card), start your own preview with `start_live_preview(cardId, command, label?, requiredSecrets?)` so a human (or you, on the next turn) can actually see it running, instead of only describing the change in words.
+A preview runs only when you start it — moving a card spins nothing up. Once you've finished a significant, demoable part of the work (not necessarily the whole card), start your own preview with `start_live_preview(cardId, command, label?, requiredSecrets?)` so a human (or you, on the next turn) can actually see it running, instead of only describing the change in words.
 
 You decide `command` yourself, every time, by reading the project (`package.json` scripts, README, existing CI config) — never assume a project-level default exists or is required. Pass `requiredSecrets` with the names of any env vars the dev server needs, decided the same way (grep for `process.env.X`/`import.meta.env.X`, check `.env.example`):
 
@@ -187,9 +197,10 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Pushing the branch (`git push`) | Nothing — it's the human's standing step at review/merge time | Adding it as a manual action, even under your own no-push policy |
 | Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(projectId, targetProjectId, title, description, ...)` | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
 | `create_card` from a card session, targeting a different project | Don't — it's rejected (server-enforced via `callerCardId`'s own project); use `request_card_in_project` instead | Assuming fuller `instructions` can work around the rejection |
-| Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Assuming a pre-configured `dev_command` or "revisao" column still exists |
+| Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Waiting for a card move to start a preview, or assuming a project-level default command |
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
+| About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
 | Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
