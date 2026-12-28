@@ -11,7 +11,7 @@ Baseline habits for any agent session that has Agent Board MCP tools available, 
 
 When the project behind a card has `worktree_mode` enabled, the Claude Code session running that card is born isolated inside `.claude/worktrees/card-<id>` — the CLI decides this before your first turn, not you. There is nothing to do to "enter" the isolation: don't try to discover or navigate to that path yourself, and don't gate any part of your work on first finding it. This holds for every card session in such a project regardless of whether it ever calls `start_live_preview` or runs/proposes a command (see that section below for the worktree-specific install-dependencies note that applies once you do call `start_live_preview`).
 
-Your commits only reach the shared base after the card moves to "Aguardando deploy" (or straight to "fim"): the runner merges the worktree's branch into the base on its own (sync + fast-forward), falling back to your own session to resolve a real conflict when one comes up (see the next section for what happens when the project checkout itself is dirty). Until that move happens, your commits exist only on the `worktree-card-<id>` branch — that's the expected state, not a sign that anything failed to "publish" or got lost.
+Your commits only reach the shared base after the card moves to "Aguardando deploy" (or straight to "fim"): the runner merges the worktree's branch into the base on its own (sync + fast-forward), falling back to your own session to resolve a real conflict when one comes up (see the next section for what happens when the project checkout itself is dirty). Until that move happens, your commits exist only on the `worktree-card-<id>` branch — that's the expected state, not a sign that anything failed to "publish" or got lost. A card that names this one as `prerequisiteCardId` waits for that merge too.
 
 Never deliberately write outside your own worktree. Claude Code's isolation blocks `Write`/`Edit` against the main checkout (`repoPath`), but it does **not** block a shell redirect that targets it (`echo ... > ../other-path/file`) — that gap exists because the boundary is a convention you're expected to respect, not a technical barrier enforcing it. Treat anything outside your own worktree as off-limits no matter which tool would technically let you reach it.
 
@@ -43,7 +43,7 @@ Don't assume these tools require being "inside" a card session to work. A plain 
 
 ## Task too big for one session → split into subcards
 
-If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
+If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. A chained subcard starts only after its prerequisite reaches "deploy"/"fim" with its branch merged into the base, so it stays queued while the prerequisite sits in "desenvolvimento" — that's expected (conditions in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)). After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
@@ -72,7 +72,7 @@ The tool runs inside your own RLS-scoped session, so it can only succeed against
 
 ## Before finishing → leave `git status` clean
 
-End the card's work with nothing left uncommitted in the worktree. The runner doesn't merge a worktree that has uncommitted files into the base branch, and "Publicar" sends nothing while any card is still pending — so one leftover file holds back your own delivery and everything else waiting to be published.
+End the card's work with nothing left uncommitted in the worktree. The runner doesn't merge a worktree that has uncommitted files into the base branch, and "Publicar" sends nothing while any card is still pending — so one leftover file holds back your own delivery, the cards that depend on it, and everything else waiting to be published.
 
 Run `git status` as the last repository step and resolve every entry it lists:
 
