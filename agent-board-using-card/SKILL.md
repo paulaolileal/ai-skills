@@ -127,6 +127,15 @@ create_card({
 })
 ```
 
+### `executionPermissions` — what the new card's agent may do without a human
+
+An array set only at creation (`update_card` doesn't expose it): `decide_without_asking`, `skip_plan_approval`, `auto_approve_commands`, `move_to_deploy` (meanings in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md)).
+
+- Omit it to inherit the user's global switch, the usual choice. `[]` makes the card assisted.
+- A non-empty array requires `callerCardId`, and permissions your own card doesn't hold are dropped. An inherited set is limited the same way.
+
+If `create_card` shows `executionModeOverride` instead, the Agent Board deployment predates these permissions: omit it to inherit.
+
 ### `planFirst`, `fileReferences`, `assignedUserId`
 
 - `planFirst: true` — require a plan before execution starts, instead of writing "planeje antes de implementar" in `instructions`.
@@ -181,6 +190,7 @@ add_card_comment({
 | Type/category | `labels` | "tipo: bug" in the instructions |
 | Same feature/delivery grouping | `packageName` | "faz parte da entrega X" |
 | Requires a plan before execution | `planFirst: true` | "planeje antes de começar" |
+| What the card's agent may do without a human | `executionPermissions` | "trabalhe sem perguntar" |
 | Relevant files | `fileReferences` | "veja o arquivo Y" in prose |
 | Assignee | `assignedUserId` | the person's name in the title |
 | Tie `create_card` to its own project (enforced) | `callerCardId` | Omitting it from a card session, or trying to work around the rejection with fuller `instructions` |
