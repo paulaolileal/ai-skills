@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-mcp-essentials`, `agent-board-custom-commands`, `agent-board-automation-rules` and `agent-board-using-card` skills: the assisted/autonomous execution mode is replaced by per-card execution permissions (`decide_without_asking`, `skip_plan_approval`, `auto_approve_commands`, `move_to_deploy`), including `create_card`'s `executionPermissions`, the server limits on agents moving a card out of "desenvolvimento", and command auto-approval. `agent-board-mcp-essentials` also documents `request_card_completion` and `request_user_help`, which the move to "deploy" depends on. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials`, `agent-board-custom-commands` and `agent-board-project-onboarding` skills: documented two runner behaviors. Uncommitted changes left by column actions and deploy on a clean checkout are reverted, and a dirty, mid-merge/rebase or off-branch checkout is recovered by an agent session before sync, card merge and "Publicar" (commits marked `Checkout-Cleanup: true`). Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials` skill: a resumed card session now has one case where it does get the card's instructions — a conversation that never received them (only the session name) has them delivered by the runner on resume. Applies from the next published runner version. Requested via an Agent Board card from another project.
 

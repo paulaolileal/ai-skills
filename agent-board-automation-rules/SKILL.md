@@ -108,6 +108,11 @@ every action's shape carefully before enabling, not just before creating.
   there's nothing to "trigger" for a schedule rule other than waiting for `scheduleCron` or calling
   `run_automation_rule` instead.
 
+An agent's `run_automation_rule` is held to the same limits as `move_card`: a `move_card` action
+that would take the card out of "desenvolvimento" is refused unless the card grants
+`move_to_deploy`, the target is "deploy" and its completion is `verified`. Don't use
+`trigger_event` to get around the refusal; leave the move to the runner or a human.
+
 ## Debugging why a rule did, didn't, or won't fire
 
 `list_automation_runs(projectId, limit?)` is the honest log: a row only exists for a rule whose

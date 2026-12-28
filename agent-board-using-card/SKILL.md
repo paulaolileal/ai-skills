@@ -1,6 +1,6 @@
 ---
 name: agent-board-using-card
-description: This skill should be used before every call to the Agent Board MCP tools `create_card`, `update_card` or `reorder_backlog_cards`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, ordering a queue of cards in the backlog, marking a card as needing a prototype first, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
+description: This skill should be used before every call to the Agent Board MCP tools `create_card`, `update_card` or `reorder_backlog_cards`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, ordering a queue of cards in the backlog, marking a card as needing a prototype first, choosing what its agent may do without a human, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
 ---
 
 # Agent Board — Using Card Fields
@@ -123,7 +123,7 @@ create_card({
 
 ### `planFirst`, `fileReferences`, `assignedUserId`
 
-- `planFirst: true` — require a plan before execution starts, instead of writing "planeje antes de implementar" in `instructions`.
+- `planFirst: true` — require a plan before execution starts (approved by a human unless the card grants `skip_plan_approval`), instead of writing "planeje antes de implementar" in `instructions`.
 - `fileReferences` — list the relevant file paths as an array, instead of describing "veja o arquivo X" in prose.
 - `assignedUserId` — get a valid id from `list_project_members` first, then assign directly; don't write the assignee's name in the title/instructions.
 
@@ -140,6 +140,14 @@ create_card({
   "assignedUserId": "<id-from-list_project_members>"
 })
 ```
+
+### `executionPermissions` — what the new card's agent may do without a human
+
+A list with any of `decide_without_asking`, `skip_plan_approval`, `auto_approve_commands` and `move_to_deploy` (meanings in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md)). Omit it to inherit the user's global switch, which is the normal choice; `[]` makes the card assisted. Set it only when the task calls for something other than the default, and never describe autonomy in `instructions`.
+
+- A non-empty list requires `callerCardId`, so a standalone terminal can only omit it or pass `[]`.
+- A card can never grant more than it holds: extra permissions are dropped without an error, including inherited ones.
+- It is settable only at creation. `update_card` doesn't expose it; on an existing card, a human changes it in the UI.
 
 ### `instructions` is the execution prompt, not a record
 
@@ -177,5 +185,6 @@ add_card_comment({
 | Requires a plan before execution | `planFirst: true` | "planeje antes de começar" |
 | Relevant files | `fileReferences` | "veja o arquivo Y" in prose |
 | Assignee | `assignedUserId` | the person's name in the title |
+| Autonomy of the new card's agent | `executionPermissions` | "não pergunte nada", "pode mover para deploy" |
 | Tie `create_card` to its own project (enforced) | `callerCardId` | Omitting it from a card session, or trying to work around the rejection with fuller `instructions` |
 | Findings / status / solution | `add_card_comment` (after the work) | writing results back into `instructions` |

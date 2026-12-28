@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers using the session's own cardId/projectId directly without lookup; what worktree_mode isolation means for commits and shell access; the limits of a card-less ad-hoc terminal (no path to shipping code); splitting oversized work into subcards; routing a step only a human can do (add_manual_actions) versus one any agent could do instead (create_card/request_card_in_project); posting a final summary; checking for an approved command template before a recurring or migration shell command; managing live previews; and grouping projects visually with the Project Group tools. Triggers include starting or resuming such a session, a task too big for one session, needing another project's help, finishing work, and running a recurring or migration shell command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers using the session's own cardId/projectId directly without lookup; what worktree_mode isolation means for commits and shell access; the limits of a card-less ad-hoc terminal (no path to shipping code); splitting oversized work into subcards; routing a step only a human can do (add_manual_actions) versus one any agent could do instead (create_card/request_card_in_project); what the card's execution permissions let you do without a human; posting a final summary and declaring completion; checking for an approved command template before a recurring or migration shell command; managing live previews; and grouping projects visually with the Project Group tools. Triggers include starting or resuming such a session, a task too big for one session, needing another project's help, finishing work, and running a recurring or migration shell command.
 ---
 
 # Agent Board MCP — Essentials
@@ -39,13 +39,26 @@ So when the task you're given in a card-less ad-hoc terminal would involve chang
 
 In `update_card`, `move_card`, `add_card_comment`, `list_card_comments`, `add_manual_actions`, `update_manual_action`/`remove_manual_action`, `apply_prompt_preset`, `set_card_priority`, `add_card_label`/`remove_card_label`, `set_card_package`, `publish_prototype`, and `list_sessions_for_card`, `cardId` is always the explicit target of the operation — which card to affect — never an implicit resolution of "whatever card this session happens to be running". That distinction matters beyond the session that's currently executing a card: **any** session with Agent Board MCP tools available can call these tools against **any** card in the project, whether or not that session is itself running a card. All it needs is the target's `cardId` — its own card's id if it's acting on itself, or whatever `list_cards` returns when the target is a different card.
 
-Don't assume these tools require being "inside" a card session to work. A plain terminal with the MCP tools available — not tied to any card — can look up a card via `list_cards` and then call `update_card`/`add_card_comment`/`move_card`/etc. on it exactly as a card session would.
+Don't assume these tools require being "inside" a card session to work. A plain terminal with the MCP tools available — not tied to any card — can look up a card via `list_cards` and then call `update_card`/`add_card_comment`/`move_card`/etc. on it exactly as a card session would, within the same limits on moving a card (see "Moving cards" below).
+
+## Execution permissions → what you may do without a human
+
+Each card grants its agent any subset of four permissions: none is assisted, all four autonomous, some of them hybrid. The opening message states what this card was granted; treat anything it doesn't grant as needing a human.
+
+| Permission | What it allows |
+| --- | --- |
+| `decide_without_asking` | Nobody answers questions: `AskUserQuestion` is denied and a turn can't end waiting for a reply. Choose the best option and go on. |
+| `skip_plan_approval` | No Plan Mode, even with `planFirst`: post the plan with `add_card_comment` and implement. |
+| `auto_approve_commands` | A command template proposed with this card's `cardId` is approved at once (see the command section below). |
+| `move_to_deploy` | The runner moves the card to "deploy" after verifying its completion. |
+
+With `decide_without_asking` or `skip_plan_approval`, record each decision you took without a human, and why, in a card comment headed "Decisões autônomas". No permission covers prototype review, manual actions, pushing or publishing: those stay human.
 
 ## Task too big for one session → split into subcards
 
 If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
-See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
+See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`, `executionPermissions`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
 ## A step only a human can do → `add_manual_actions`; a step any agent could do → delegate it instead
 
@@ -107,9 +120,17 @@ If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retr
 
 Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
 
-## Finished your own card's work → post the summary and stop, never `move_card` on it
+## Finished your own card's work → declare completion and stop
 
-Once your work on the current card is done, posting the `add_card_comment` summary above is the end of your job — do not also call `move_card` to advance the very card whose session you are running. Moving a card past its current column is a human's call (board UI) or an automation rule's — never the executing agent's own decision, even when the move would technically succeed. Calling `move_card` on a *different* card (e.g. a subcard you created and are coordinating) is fine; it's only your own card that's off-limits.
+With the work committed, `git status` clean and the summary posted, call `request_card_completion(cardId, requirements)` if the tool is available: one entry per requirement of the card, each with `requirement`, `done` and `tested` (say plainly when something was not tested). Then end the turn. This only marks the completion as `requested`. After the turn the runner checks it (clean worktree, at least one new commit, no pending manual action, prototype approved if any, the project's validation commands) and either marks it `verified` or sends you the failure to fix. Call it again after any later commit. A card with no commit, such as an investigation, is left for the user to close.
+
+If you can't go on without the user (a decision, an access, information) and the tool is available, call `request_user_help(cardId, projectId, reason)` with the reason in Brazilian Portuguese. A concrete step only a human can perform goes in `add_manual_actions` instead.
+
+## Moving cards
+
+Never call `move_card` on the card whose session you are running. Its next column is decided by the runner (to "deploy", when the card grants `move_to_deploy` and the completion is `verified`), a human or an automation rule.
+
+The server also limits what an agent can take out of "desenvolvimento", for **any** card: `move_card`, `archive_card`, `cancel_card` and a `move_card` action run through `run_automation_rule` are refused unless that card grants `move_to_deploy`, the target is "deploy" and its completion is `verified`. When refused, leave the card where it is and say so in a comment; don't look for another route. Moves of a different card that doesn't leave "desenvolvimento" (e.g. a backlog subcard you are coordinating) are fine.
 
 ## About to run a repeated shell command → check for an approved template first
 
@@ -131,7 +152,7 @@ run_project_command({
 
 Why this matters beyond avoiding duplicates: approved templates are how this project keeps secrets out of agent-visible text. A template's `argv` can reference `{{secret:NAME}}`/`{{secret_env:NAME}}` placeholders that only the runner resolves at execution time — the agent proposing or invoking the template never sees the secret value. Running the "equivalent" raw shell command yourself instead sidesteps that protection and typically means you'd need the secret value in plain text to do it. Only propose a new template (`create_project_command`/`create_user_command`) when no existing one covers the case.
 
-A proposed template is born `pending` by default — but if you pass this card's own `cardId` into `create_project_command`/`create_user_command` and this card's effective execution mode is **autonomous**, the server approves the template immediately instead of waiting for a human, since nothing else grants approval on an autonomous card's behalf. This is a real approval gate, not a loophole to lean on: never pass `cardId` specifically *in order to* skip human review of a sensitive template. For any template that can apply a real, irreversible change (a migration's real apply, a destructive deploy step, anything not safely re-runnable) — autonomous card or not — propose it with `columnActionOnly: true`, so it can only ever run through a column action's own flow (`set_column_actions`) and never directly via `run_project_command` or an automation rule, regardless of its approval status. See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full `columnActionOnly` behavior.
+A proposed template is born `pending` by default — but if you pass this card's own `cardId` into `create_project_command`/`create_user_command` and the card grants `auto_approve_commands`, the server approves the template immediately, provided the account could approve it (project admin, or owner of a user command). This is a real approval gate, not a loophole to lean on: never pass `cardId` specifically *in order to* skip human review of a sensitive template. For any template that can apply a real, irreversible change (a migration's real apply, a destructive deploy step, anything not safely re-runnable) — whatever the card's permissions — propose it with `columnActionOnly: true`, so it can only ever run through a column action's own flow (`set_column_actions`) and never directly via `run_project_command` or an automation rule, regardless of its approval status. See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full `columnActionOnly` behavior.
 
 See [`agent-board-custom-commands`](../agent-board-custom-commands/SKILL.md) for the full command-template workflow: invoking with `run_project_command`, the exact `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax, fixing an existing template with `update_project_command`/`update_user_command` instead of proposing a near-duplicate, and the project-command vs. user-command distinction.
 
@@ -181,7 +202,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 ## A few other tools worth knowing about
 
 - `create_project` — create a new project directly instead of asking a human to do it through the UI. Validate what the UI validates before calling it: `gitRemoteUrl` is required, and an SSH-only remote needs no `runnerId`. One project is one repository — see the Project Group section above for a product that spans several.
-- `archive_card` — archives any card (including one created from the UI) in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
+- `archive_card` — archives any card (including one created from the UI, except one in "desenvolvimento") in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
 - `list_runners_for_project` — read-only diagnostic listing of your runners for a project: `isDefault`, `isProjectPreferred`, checkout and skills-sync status, plus your runners not registered there. Useful to figure out *why* a card or command isn't running (wrong runner picked, clone stuck or failed, no default to break a tie) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
 
   A card's runner is chosen in this order: the card's own pinned runner → the runner it already started on (a started card stays there, and waits if that runner is offline) → the user's preferred runner for the project → their default runner → their other runners. The preferred runner is not a pin: if it is offline, an unstarted card goes to the next one. The human sets this preference in the project's settings in the UI; no MCP tool sets it, so ask them when it needs to change.
@@ -207,8 +228,10 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
+| A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
-| Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
+| Your own card's work is done | Post the summary, stop any live preview, `request_card_completion`, end the turn | Calling `move_card` on your own card |
+| Another card in "desenvolvimento" should move or be archived | Leave it and say so in a comment, unless it grants `move_to_deploy`, is `verified` and the target is "deploy" | Retrying through `archive_card`, `cancel_card` or an automation rule |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
 | About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
