@@ -55,10 +55,6 @@ create_automation_rule({
 check `nextRunAt` on a schedule rule to confirm it's actually queued to fire when you expect, and
 `lastRunAt` together with `list_automation_runs` to confirm it did.
 
-## Running a `move_card` action from an agent session
-
-`run_automation_rule` rejects a rule whose `move_card` action would take a card out of "desenvolvimento", except a move to "deploy" of a card that grants `move_to_deploy` and has a verified completion. Rules fired by their own events aren't restricted.
-
 ## `create_card` as an action with no fixed target card
 
 Every other action type (`move_card`, `add_label`, `remove_label`, `set_priority`, `add_comment`,
@@ -111,6 +107,12 @@ every action's shape carefully before enabling, not just before creating.
   right conditions), not just that its actions work in isolation. Has no schedule equivalent —
   there's nothing to "trigger" for a schedule rule other than waiting for `scheduleCron` or calling
   `run_automation_rule` instead.
+
+An agent's `run_automation_rule` is held to the same limits as `move_card`: a `move_card` action
+that would take the card out of "desenvolvimento" is refused unless the card grants
+`move_to_deploy`, the target is "deploy" and its completion is `verified`. Don't use
+`trigger_event` to get around the refusal; leave the move to the runner or a human.
+Rules fired by their own events aren't restricted.
 
 ## Debugging why a rule did, didn't, or won't fire
 
