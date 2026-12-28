@@ -21,7 +21,13 @@ Call these first so you reuse what the project already has instead of creating n
 
 Use this to chain a card that must wait for another card to finish first. Never describe the dependency in `title`/`instructions` (e.g. "pré-requisito: card X", "só começar depois do card Y").
 
-By default (`prerequisiteRequiresDeploy: false`), the dependent card is released as soon as the prerequisite's *code* is ready — i.e. leaves `desenvolvimento` — not necessarily once it has actually reached `fim`. Set `prerequisiteRequiresDeploy: true` when the dependent's work only makes sense after the prerequisite's real-world effect has happened, not merely once its code exists — e.g. a dependent that reads data a migration writes needs that migration actually *applied* (prerequisite truly at `fim`, past its deploy column), not just committed.
+By default (`prerequisiteRequiresDeploy: false`), the dependent card's session starts only when the prerequisite is in `deploy` or `fim` **and** its branch has been merged into the base branch, so the dependent's worktree already contains that code. The prerequisite's agent finishing its turn is not enough. A prerequisite that never had a worktree has nothing to merge, and a cancelled or deleted one doesn't block. Set `prerequisiteRequiresDeploy: true` when the dependent needs the prerequisite's real-world effect, not only its code — e.g. reading data that a migration writes needs that migration actually *applied*. The dependent then waits for the prerequisite to reach `fim`.
+
+When a dependent card stays queued, check the prerequisite for:
+
+- a merge error or conflict;
+- work that hasn't reached the base branch, such as new commits or uncommitted files that keep it from merging;
+- a run on a different runner: it has to be published ("Publicar") first, and moving it to `fim` by hand doesn't count.
 
 ```json
 create_card({
@@ -159,7 +165,7 @@ add_card_comment({
 
 ## `update_card` constraints
 
-- `update_card` only works while the card sits in `backlog`, with one exception: `title` can also be changed in any later column except `fim`. Once the card moves past backlog, `instructions`/`fileReferences`/`prototypeFirst`/`assignedUserId`/`prerequisiteCardId` can no longer be edited through it.
+- `update_card` only works while the card sits in `backlog`, with one exception: `title` can also be changed in any later column except `fim`. Once the card moves past backlog, `instructions`/`fileReferences`/`prototypeFirst`/`assignedUserId`/`prerequisiteCardId`/`prerequisiteRequiresDeploy` can no longer be edited through it.
 - `priority` and `labels`, however, are set through the separate `set_card_priority`/`add_card_label` (and `remove_card_label`) tools, which work in **any column except `fim`** — not just in backlog. `set_card_package` behaves the same way.
 - A card in `fim` is fully read-only: none of the above tools can change it anymore.
 
@@ -168,7 +174,7 @@ add_card_comment({
 | Information | Dedicated field | Never write this in `title`/`instructions` |
 | --- | --- | --- |
 | Card B must wait for card A | `prerequisiteCardId` | "pré-requisito: card A" |
-| Card B must wait for card A's real effect (e.g. a migration actually applied), not just A's code being ready | `prerequisiteRequiresDeploy: true` (with `prerequisiteCardId`) | "só rodar depois que a migration do card A for aplicada de verdade" |
+| Card B must wait for card A's real effect (e.g. a migration actually applied), not just A's code merged | `prerequisiteRequiresDeploy: true` (with `prerequisiteCardId`) | "só rodar depois que a migration do card A for aplicada de verdade" |
 | Execution order of a queue of backlog cards | `reorder_backlog_cards` (order only; dependency stays in `prerequisiteCardId`) | "executar depois do card A", numbering titles "1/3", "2/3" |
 | Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
 | Urgency | `priority` | "[URGENTE]" in the title |

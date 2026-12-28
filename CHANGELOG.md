@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-using-card` and `agent-board-mcp-essentials` skills: a dependent card starts only when its prerequisite is in "deploy" or "fim" with its branch merged into the base branch (`prerequisiteRequiresDeploy` still waits for "fim"), a prerequisite from another runner must be published first, and an unmerged delivery holds its dependents. Applies once the Agent Board runner and web are deployed. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials`, `agent-board-custom-commands` and `agent-board-project-onboarding` skills: documented two runner behaviors. Uncommitted changes left by column actions and deploy on a clean checkout are reverted, and a dirty, mid-merge/rebase or off-branch checkout is recovered by an agent session before sync, card merge and "Publicar" (commits marked `Checkout-Cleanup: true`). Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials` skill: a resumed card session now has one case where it does get the card's instructions — a conversation that never received them (only the session name) has them delivered by the runner on resume. Applies from the next published runner version. Requested via an Agent Board card from another project.
 
