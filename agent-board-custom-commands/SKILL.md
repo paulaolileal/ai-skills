@@ -50,6 +50,10 @@ The one exception: pass this card's own `cardId` into `create_project_command`/`
 
 Both `create_project_command`/`create_user_command` (and their `update_*` counterparts) accept `columnActionOnly: boolean` (defaults to `false`). When `true`, `run_project_command` and the automation-rules engine's `run_project_command` action both refuse to run that template — it can only be invoked through a column action's `"command"` entry (`set_column_actions`), e.g. the "deploy" column's own `"after"` action. Use this for a template whose real effect is irreversible and must only ever happen through that column's human-gated flow (a card reaching "Aguardando deploy" and a human confirming), never triggered directly from a card session or an unattended automation rule — approval alone isn't enough protection for that kind of template, since an approved-but-not-`columnActionOnly` one is still directly callable.
 
+### A column action must commit any file change it delivers
+
+This applies to a column's "before"/"after" actions and to the deploy flow: when the project checkout was clean at the start, whatever they leave uncommitted is reverted when they finish. An action meant to deliver a file change (generated code, a version bump, a formatter's output) has to commit it itself. For a command template, whose `argv` has no `&&`, put the change and the commit in a script committed to the repository and call that script.
+
 ### `argv` — structured array, never a shell string
 
 `argv` is execv-style: an array of literal strings, e.g. `["npm", "run", "deploy:{{arg:env}}"]`. Nothing here is ever run through a shell, so there is no shell-injection surface — but it also means you cannot write pipes, redirects, or `&&` chains the way you would on a command line. If a template genuinely needs a shell (rare), a human can still approve one whose first element is `bash`/`sh`/etc. with **fixed** arguments; the combination of a shell as `argv[0]` plus any `{{arg:...}}` placeholder elsewhere in the array is rejected before human review even happens.

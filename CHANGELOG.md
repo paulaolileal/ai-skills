@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-mcp-essentials`, `agent-board-custom-commands` and `agent-board-project-onboarding` skills: documented two runner behaviors. Uncommitted changes left by column actions and deploy on a clean checkout are reverted, and a dirty, mid-merge/rebase or off-branch checkout is recovered by an agent session before sync, card merge and "Publicar" (commits marked `Checkout-Cleanup: true`). Requested via an Agent Board card from the Agent Board project.
+
 - Ported the skill validator from Python (`scripts/validate-skills.py`) to Node (`scripts/validate-skills.mjs`), with the same checks and messages, because the deploy-column action failed on the Windows runner, where `python3` is the Microsoft Store alias. `agent-board-project-onboarding` skill: example command updated.
 
 ### Added

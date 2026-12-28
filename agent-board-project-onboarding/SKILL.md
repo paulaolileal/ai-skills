@@ -39,6 +39,8 @@ With a group, list each sibling's name and id instead of that second line.
 
 Map what step 1 found onto a column that makes sense for it — typically lint/typecheck/test/build as `before` on `desenvolvimento`, and deploy-shaped commands as `before`/`after` on `deploy`. For a migration command specifically, prefer wiring a dry-run as the gating `before` step and the real apply as the `after` step once an approved template exists for both (see the next section) — don't invent a one-shot "just apply it" action.
 
+Column actions can't leave uncommitted changes behind: on a checkout that started clean, they are reverted when the action finishes. An action that must deliver a file change (formatter, code generation, version bump) has to commit it.
+
 ```json
 get_project({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
 // -> columnActions.desenvolvimento is empty, columnActions.deploy already has one entry
