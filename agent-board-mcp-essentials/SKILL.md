@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers using the session's own cardId/projectId directly without lookup; what worktree_mode isolation means for commits and shell access; the limits of a card-less ad-hoc terminal (no path to shipping code); splitting oversized work into subcards; routing a step only a human can do (add_manual_actions) versus one any agent could do instead (create_card/request_card_in_project); what the card's execution permissions let you do without a human; posting a final summary and declaring completion; checking for an approved command template before a recurring or migration shell command; managing live previews; and grouping projects visually with the Project Group tools. Triggers include starting or resuming such a session, a task too big for one session, needing another project's help, finishing work, and running a recurring or migration shell command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -11,7 +11,7 @@ Baseline habits for any agent session that has Agent Board MCP tools available, 
 
 When the project behind a card has `worktree_mode` enabled, the Claude Code session running that card is born isolated inside `.claude/worktrees/card-<id>` — the CLI decides this before your first turn, not you. There is nothing to do to "enter" the isolation: don't try to discover or navigate to that path yourself, and don't gate any part of your work on first finding it. This holds for every card session in such a project regardless of whether it ever calls `start_live_preview` or runs/proposes a command (see that section below for the worktree-specific install-dependencies note that applies once you do call `start_live_preview`).
 
-Your commits only reach the shared base after the card moves to "Aguardando deploy" (or straight to "fim"): the runner merges the worktree's branch into the base on its own (sync + fast-forward), falling back to your own session to resolve a real conflict when one comes up (see the next section for what happens when the project checkout itself is dirty). Until that move happens, your commits exist only on the `worktree-card-<id>` branch — that's the expected state, not a sign that anything failed to "publish" or got lost.
+Your commits only reach the shared base after the card moves to "Aguardando deploy" (or straight to "fim"): the runner merges the worktree's branch into the base on its own (sync + fast-forward), falling back to your own session to resolve a real conflict when one comes up (see the next section for what happens when the project checkout itself is dirty). Until that move happens, your commits exist only on the `worktree-card-<id>` branch — that's the expected state, not a sign that anything failed to "publish" or got lost. A card that names this one as `prerequisiteCardId` waits for that merge too.
 
 Never deliberately write outside your own worktree. Claude Code's isolation blocks `Write`/`Edit` against the main checkout (`repoPath`), but it does **not** block a shell redirect that targets it (`echo ... > ../other-path/file`) — that gap exists because the boundary is a convention you're expected to respect, not a technical barrier enforcing it. Treat anything outside your own worktree as off-limits no matter which tool would technically let you reach it.
 
@@ -56,7 +56,7 @@ With `decide_without_asking` or `skip_plan_approval`, record each decision you t
 
 ## Task too big for one session → split into subcards
 
-If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
+If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. A chained subcard starts only after its prerequisite reaches "deploy"/"fim" with its branch merged into the base, so it stays queued while the prerequisite sits in "desenvolvimento" — that's expected (conditions in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)). After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`, `executionPermissions`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
@@ -85,7 +85,7 @@ The tool runs inside your own RLS-scoped session, so it can only succeed against
 
 ## Before finishing → leave `git status` clean
 
-End the card's work with nothing left uncommitted in the worktree. The runner doesn't merge a worktree that has uncommitted files into the base branch, and "Publicar" sends nothing while any card is still pending — so one leftover file holds back your own delivery and everything else waiting to be published.
+End the card's work with nothing left uncommitted in the worktree. The runner doesn't merge a worktree that has uncommitted files into the base branch, and "Publicar" sends nothing while any card is still pending — so one leftover file holds back your own delivery, the cards that depend on it, and everything else waiting to be published.
 
 Run `git status` as the last repository step and resolve every entry it lists:
 
@@ -120,11 +120,24 @@ If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retr
 
 Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
 
-## Finished your own card's work → declare completion and stop
+## Finished your own card's work → summary, completion request, stop
 
-With the work committed, `git status` clean and the summary posted, call `request_card_completion(cardId, requirements)` if the tool is available: one entry per requirement of the card, each with `requirement`, `done` and `tested` (say plainly when something was not tested). Then end the turn. This only marks the completion as `requested`. After the turn the runner checks it (clean worktree, at least one new commit, no pending manual action, prototype approved if any, the project's validation commands) and either marks it `verified` or sends you the failure to fix. Call it again after any later commit. A card with no commit, such as an investigation, is left for the user to close.
+Once your work on the current card is done and committed, post the `add_card_comment` summary above, declare completion (next section) and stop.
 
-If you can't go on without the user (a decision, an access, information) and the tool is available, call `request_user_help(cardId, projectId, reason)` with the reason in Brazilian Portuguese. A concrete step only a human can perform goes in `add_manual_actions` instead.
+## Declare how the turn ends → `request_card_completion` or `request_user_help`
+
+The runner expects a card session to say whether it finished. If the turn ends with neither declaration, the runner asks once. Neither call moves the card. If these two tools aren't in your tool list, the Agent Board deployment doesn't have them yet: post the summary and stop.
+
+**Finished** → `request_card_completion(cardId, requirements)`, after everything is committed. `requirements` lists every requirement of the card, each as `{ requirement, done, tested }`; report `done` and `tested` as they really are.
+
+The call only marks completion as requested ("solicitada"). After your turn ends, the runner checks for a clean worktree, a new commit, no pending manual action, an approved prototype when the card has one, and the "before" commands of the deploy column, then records it as verified ("verificada") or rejected ("rejeitada").
+
+- On rejection the error comes back to your session: fix the cause and call again. There are at most 3 attempts.
+- After any later commit or adjustment on the card, call it again.
+- A task that produced no commit is left for the user to close. Don't create a filler commit to get it verified.
+- A genuine manual action still pending blocks verification. Keep it on the checklist and say in the summary that completion waits on it.
+
+**Can't proceed without the user** → `request_user_help(cardId, projectId, reason)`, with a `reason` that says what you need from them. With `decide_without_asking`, a pending decision doesn't block you: make it. A concrete step only a human can perform still goes in `add_manual_actions`.
 
 ## Moving cards
 
@@ -230,8 +243,9 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
-| Your own card's work is done | Post the summary, stop any live preview, `request_card_completion`, end the turn | Calling `move_card` on your own card |
+| Your own card's work is done | Commit, post the summary, stop any live preview, call `request_card_completion`, and stop | Calling `move_card` on your own card, or ending the turn without a declaration |
 | Another card in "desenvolvimento" should move or be archived | Leave it and say so in a comment, unless it grants `move_to_deploy`, is `verified` and the target is "deploy" | Retrying through `archive_card`, `cancel_card` or an automation rule |
+| Can't proceed without the user | `request_user_help` with the reason; concrete human-only steps go in `add_manual_actions` | Ending the turn with the question only in the final chat message |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
 | About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
