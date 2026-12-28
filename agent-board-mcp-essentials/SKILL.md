@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers using the session's own cardId/projectId directly without lookup; what worktree_mode isolation means for commits and shell access; the limits of a card-less ad-hoc terminal (no path to shipping code); splitting oversized work into subcards; routing a step only a human can do (add_manual_actions) versus one any agent could do instead (create_card/request_card_in_project); posting a final summary; checking for an approved command template before a recurring or migration shell command; managing live previews; and grouping projects visually with the Project Group tools. Triggers include starting or resuming such a session, a task too big for one session, needing another project's help, finishing work, and running a recurring or migration shell command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -107,9 +107,24 @@ If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retr
 
 Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
 
-## Finished your own card's work → post the summary and stop, never `move_card` on it
+## Finished your own card's work → summary, completion request, stop; never `move_card` on it
 
-Once your work on the current card is done, posting the `add_card_comment` summary above is the end of your job — do not also call `move_card` to advance the very card whose session you are running. Moving a card past its current column is a human's call (board UI) or an automation rule's — never the executing agent's own decision, even when the move would technically succeed. Calling `move_card` on a *different* card (e.g. a subcard you created and are coordinating) is fine; it's only your own card that's off-limits.
+Once your work on the current card is done, post the `add_card_comment` summary above, declare completion (next section) and stop. Do not also call `move_card` to advance the very card whose session you are running. Moving a card past its current column is a human's call (board UI) or an automation rule's — never the executing agent's own decision, even when the move would technically succeed. Calling `move_card` on a *different* card (e.g. a subcard you created and are coordinating) is fine; it's only your own card that's off-limits.
+
+## Declare how the turn ends → `request_card_completion` or `request_user_help`
+
+The runner expects a card session to say whether it finished. If the turn ends with neither declaration, the runner asks once. Neither call moves the card. If these two tools aren't in your tool list, the Agent Board deployment doesn't have them yet: post the summary and stop.
+
+**Finished** → `request_card_completion(cardId, requirements)`, after everything is committed. `requirements` lists every requirement of the card, each as `{ requirement, done, tested }`; report `done` and `tested` as they really are.
+
+The call only marks completion as requested ("solicitada"). After your turn ends, the runner checks for a clean worktree, a new commit, no pending manual action, an approved prototype when the card has one, and the "before" commands of the deploy column, then records it as verified ("verificada") or rejected ("rejeitada").
+
+- On rejection the error comes back to your session: fix the cause and call again. There are at most 3 attempts.
+- After any later commit or adjustment on the card, call it again.
+- A task that produced no commit is left for the user to close. Don't create a filler commit to get it verified.
+- A genuine manual action still pending blocks verification. Keep it on the checklist and say in the summary that completion waits on it.
+
+**Can't proceed without the user** → `request_user_help(cardId, projectId, reason)`, with a `reason` that says what you need from them. A concrete step only a human can perform still goes in `add_manual_actions`.
 
 ## About to run a repeated shell command → check for an approved template first
 
@@ -208,7 +223,8 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
-| Your own card's work is done | Post the summary, stop any live preview, and stop | Calling `move_card` on your own card |
+| Your own card's work is done | Commit, post the summary, stop any live preview, call `request_card_completion`, and stop | Calling `move_card` on your own card, or ending the turn without a declaration |
+| Can't proceed without the user | `request_user_help` with the reason; concrete human-only steps go in `add_manual_actions` | Ending the turn with the question only in the final chat message |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
 | About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |
