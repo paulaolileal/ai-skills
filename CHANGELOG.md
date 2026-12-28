@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-mcp-essentials` skill: a resumed card session now has one case where it does get the card's instructions — a conversation that never received them (only the session name) has them delivered by the runner on resume. Applies from the next published runner version. Requested via an Agent Board card from another project.
+
+## [2026-12-28]
+
+### Changed
+
 - Ported the skill validator from Python (`scripts/validate-skills.py`) to Node (`scripts/validate-skills.mjs`), with the same checks and messages, because the deploy-column action failed on the Windows runner, where `python3` is the Microsoft Store alias. `agent-board-project-onboarding` skill: example command updated.
 
 ### Added
