@@ -1,6 +1,6 @@
 ---
 name: agent-board-using-card
-description: This skill should be used before every call to the Agent Board MCP tools `create_card`, `update_card` or `reorder_backlog_cards`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, ordering a queue of cards in the backlog, marking a card as needing a prototype first, choosing what its agent may do without a human, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
+description: This skill should be used before every call to the Agent Board MCP tools `create_card`, `update_card`, `request_card_in_project` or `reorder_backlog_cards`, to put each piece of structured information into its dedicated field instead of writing it as free text inside `title`/`instructions`. Triggers include creating a subtask card, splitting a task into cards, chaining a card that depends on another, ordering a queue of cards in the backlog, marking a card as needing a prototype first, choosing what its agent may do without a human, setting urgency/priority, tagging a card's type, grouping cards under the same feature/delivery, or calling `create_card` from inside a card session (`callerCardId`, server-enforced to stay inside that card's own project).
 ---
 
 # Agent Board — Using Card Fields
@@ -21,9 +21,18 @@ Call these first so you reuse what the project already has instead of creating n
 
 Use this to chain a card that must wait for another card to finish first. Never describe the dependency in `title`/`instructions` (e.g. "pré-requisito: card X", "só começar depois do card Y").
 
-By default (`prerequisiteRequiresDeploy: false`), the dependent card's session starts only when the prerequisite is in `deploy` or `fim` **and** its branch has been merged into the base branch, so the dependent's worktree already contains that code. The prerequisite's agent finishing its turn is not enough. A prerequisite that never had a worktree has nothing to merge, and a cancelled or deleted one doesn't block. Set `prerequisiteRequiresDeploy: true` when the dependent needs the prerequisite's real-world effect, not only its code — e.g. reading data that a migration writes needs that migration actually *applied*. The dependent then waits for the prerequisite to reach `fim`.
+The prerequisite may be a card of any project you're a member of, in `create_card`, `update_card` and `request_card_in_project` (the last one only takes a card of the requesting project — see [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md)). This doesn't change where `create_card` can create: from a card session, still only your own project.
 
-When a dependent card stays queued, check the prerequisite for:
+For a prerequisite of the **same project**, by default (`prerequisiteRequiresDeploy: false`), the dependent card's session starts only when the prerequisite is in `deploy` or `fim` **and** its branch has been merged into the base branch, so the dependent's worktree already contains that code. The prerequisite's agent finishing its turn is not enough. A prerequisite that never had a worktree has nothing to merge, and a cancelled or deleted one doesn't block. Set `prerequisiteRequiresDeploy: true` when the dependent needs the prerequisite's real-world effect, not only its code — e.g. reading data that a migration writes needs that migration actually *applied*. The dependent then waits for the prerequisite to reach `fim`.
+
+A prerequisite of **another project** follows different rules:
+
+- It never blocks a board move: the dependent can enter `desenvolvimento` and stays queued there without starting a session. (A same-project prerequisite still in `backlog` does block `move_card`.)
+- It releases the dependent once it is in `deploy` with its merge done, or in `fim`; with `prerequisiteRequiresDeploy: true`, only in `fim`. Its code lives in another repository, so set that flag when the dependent needs it published (e.g. an endpoint live in production).
+- If it is cancelled, the dependent **keeps waiting**. A human has to take the dependent back to `backlog` and remove the prerequisite, or cancel it too.
+- It also keeps waiting if the runner's account has no access to the prerequisite's project.
+
+When a dependent card stays queued on a same-project prerequisite, check it for:
 
 - a merge error or conflict;
 - work that hasn't reached the base branch, such as new commits or uncommitted files that keep it from merging;
@@ -183,7 +192,7 @@ add_card_comment({
 
 | Information | Dedicated field | Never write this in `title`/`instructions` |
 | --- | --- | --- |
-| Card B must wait for card A | `prerequisiteCardId` | "pré-requisito: card A" |
+| Card B must wait for card A, in the same or another project | `prerequisiteCardId` | "pré-requisito: card A" |
 | Card B must wait for card A's real effect (e.g. a migration actually applied), not just A's code merged | `prerequisiteRequiresDeploy: true` (with `prerequisiteCardId`) | "só rodar depois que a migration do card A for aplicada de verdade" |
 | Execution order of a queue of backlog cards | `reorder_backlog_cards` (order only; dependency stays in `prerequisiteCardId`) | "executar depois do card A", numbering titles "1/3", "2/3" |
 | Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
