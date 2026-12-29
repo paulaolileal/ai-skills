@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, the project environment (mise.toml), execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, adding or installing a language, tool or system package, finishing work, and running a recurring or migration command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, the project environment (mise.toml), execution permissions, card moves, live previews, and ending a turn with a completion or help request and a closing comment), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, adding or installing a language, tool or system package, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -95,13 +95,13 @@ The declaration is all the provisioning a dependency needs: don't install it by 
   ```bash
   MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml MISE_TRUSTED_CONFIG_PATHS="$PWD" mise bootstrap --yes --update --only packages,tools,task
   ```
-- anything else → install nothing, and say in your summary comment what you couldn't test.
+- anything else → install nothing, and report what you couldn't test in the completion's `tested` field.
 
 The runner reads the project's main checkout, not your worktree, so your addition reaches its own installs only after your card's branch is merged. Check it before committing: run the command above where the rule allows it, otherwise confirm that the tool and package names and versions exist. Once a broken declaration is merged, new card sessions of the project don't start on a containerized runner, including one meant to fix it: the card shows "Precisa de você" with a reason starting with `Ambiente do runner:`.
 
 In a project with more than one member, a declaration changed by anyone other than the runner's owner isn't installed until the owner approves it. That approval is the owner's to give, so don't look for a way around it.
 
-For a project without a `mise.toml`, the runner opens the backlog card "Gerar a declaração de ambiente (mise.toml)", once per project. Unless that is your card, leave creating the file to it and don't open a duplicate; name what you added in your summary comment. A cancelled or deleted generation card isn't reopened automatically — a human can request it again with the environment panel's "Gerar declaração" button.
+For a project without a `mise.toml`, the runner opens the backlog card "Gerar a declaração de ambiente (mise.toml)", once per project. Unless that is your card, leave creating the file to it and don't open a duplicate; name what you added in a card comment. A cancelled or deleted generation card isn't reopened automatically — a human can request it again with the environment panel's "Gerar declaração" button.
 
 ## Before finishing → leave `git status` clean
 
@@ -111,13 +111,17 @@ Run `git status` as the last repository step and resolve every entry it lists:
 
 - Part of the delivery (source, tests, docs, changelog, or a change to the project's `CLAUDE.md`, even one you didn't make) → commit it.
 - A temporary artifact your own work produced (scratch scripts, logs, dumps, screenshots, build output) → delete it, or add it to `.gitignore` and commit that when the project will keep regenerating it.
-- A file you didn't create and can't place → don't delete it; say what it is in the summary comment so a human can decide.
+- A file you didn't create and can't place → don't delete it; say what it is in a card comment so a human can decide.
 
-## Before finishing → post a summary via `add_card_comment`, never inside `instructions`
+## Before finishing → comment only what the completion report doesn't hold, never inside `instructions`
 
-Before ending the session, post a short comment on the card (`add_card_comment`) summarizing what was done — so the project's humans get visibility without having to open this terminal or replay the whole session transcript.
+The per-requirement report of what was done and how it was tested goes only in `request_card_completion` (see below). The card shows it under "Conclusão", so a comment repeating it makes the user read the same thing twice.
 
-Never write that summary into `instructions` instead. `instructions` is the card's execution prompt (what the agent must DO), not a log of what happened — see [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for why mixing status/findings into `instructions` makes that information invisible to the board UI and to anyone reading the card after you.
+Post a closing comment (`add_card_comment`) only for what doesn't fit that report: decisions taken and why, problems or findings, pending items. With nothing of that kind, post none. "Conclusão" disappears when the card returns to "desenvolvimento" or gets a new commit, while comments stay in the history, so an important decision goes in a comment even if a requirement's `done` already mentions it.
+
+Comments that something else asks for, such as "Decisões autônomas", a published plan or another skill's final report, are still posted. Without a completion report (no card session, or the tool isn't available), the closing comment summarizes what was done and tested.
+
+Never write any of this into `instructions` instead. `instructions` is the card's execution prompt (what the agent must DO), not a log of what happened — see [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for why mixing status/findings into `instructions` makes that information invisible to the board UI and to anyone reading the card after you.
 
 ## Finished a significant chunk of work → `start_live_preview`, and `stop_live_preview` before ending the session
 
@@ -138,15 +142,15 @@ If the project has `worktree_mode` on, `start_live_preview` runs the command iso
 
 If the response is `{ "status": "missing_secrets", "names": [...] }`, don't retry the call with a workaround and don't ask for the value in chat: call `propose_project_secret(projectId, name)` for each missing name (this only registers that the secret must exist, with no value yet), then `add_manual_actions` asking a human to fill in the real value from the project's Secrets tab — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md) for why the value itself must never travel through chat or a card comment. Once the human fills it in, call `start_live_preview` again.
 
-Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the same "before finishing" discipline as the `add_card_comment` summary above, just for the preview process instead of the status update. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
+Call `stop_live_preview(cardId)` before ending the session instead of leaving the dev server/tunnel running — the preview is yours to clean up. Moving the card to "deploy"/"fim" or the session itself ending also tears the preview down as a safety net, but that's a fallback, not a substitute for explicitly stopping it yourself once you're done looking at it.
 
-## Finished your own card's work → summary, completion request, stop
+## Finished your own card's work → closing comment if needed, completion request, stop
 
-Once your work on the current card is done and committed, post the `add_card_comment` summary above, declare completion (next section) and stop.
+Once your work on the current card is done and committed, post the closing comment if there's something for it (section above), declare completion (next section) and stop.
 
 ## Declare how the turn ends → `request_card_completion` or `request_user_help`
 
-The runner expects a card session to say whether it finished; if a turn ends with neither declaration, it asks once. Both tools work only while the card is in "desenvolvimento". If they aren't in your tool list, the Agent Board deployment doesn't have them yet: post the summary and stop.
+The runner expects a card session to say whether it finished; if a turn ends with neither declaration, it asks once. Both tools work only while the card is in "desenvolvimento". If they aren't in your tool list, the Agent Board deployment doesn't have them yet: post the closing comment and stop.
 
 **Finished** → commit everything, then `request_card_completion(cardId, requirements)`, listing every requirement of the card:
 
@@ -273,8 +277,8 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Your change adds a language, tool or system package | Declare it in `mise.toml` in the same commit | Installing it by hand, or opening an infra card or manual action for it |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
-| Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
-| Your own card's work is done | Commit, post the summary, stop any live preview, call `request_card_completion`, and stop | Calling `move_card` on your own card, or ending the turn without a declaration |
+| Work is done | Requirements in `request_card_completion`; `add_card_comment` only for decisions, problems and pending items; `stop_live_preview` if a preview is running | Repeating the requirements in a comment, writing results into `instructions`, or leaving the preview/tunnel running |
+| Your own card's work is done | Commit, post the closing comment if needed, stop any live preview, call `request_card_completion`, and stop | Calling `move_card` on your own card, or ending the turn without a declaration |
 | Another card in "desenvolvimento" should move or be archived | Leave it and say so in a comment, unless it grants `move_to_deploy`, is `verified` and the target is "deploy" | Retrying through `archive_card`, `cancel_card` or an automation rule |
 | The completion was rejected | Fix the listed failures, commit, call `request_card_completion` again | Ending the turn with the failure unaddressed |
 | Can't proceed without the user | `request_user_help` with the reason; concrete human-only steps go in `add_manual_actions` | Ending the turn with the question only in the final chat message |
