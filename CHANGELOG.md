@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `mise.toml` declaring the development environment (Node 22), with a `bootstrap` task that syntax-checks the changelog rollover script and validates every skill.
+
+## [2026-12-29]
+
+### Added
+
 - `agent-board-mcp-essentials` skill: a card session that adds a language, tool or system package declares it in the project's `mise.toml` in the same commit; also documents the runner's card that generates a missing declaration, how to install from the declaration during the session, and that no manual install, infra card or manual action is needed for it. Applies once the Agent Board runner and web are deployed. Requested via an Agent Board card from another project.
 - `agent-board-mcp-essentials` skill: documents how a card session declares the end of its turn — `request_card_completion` (per-requirement report, verified by the runner after the turn, up to 3 attempts on rejection) or `request_user_help` when it can't proceed without the user.
 - `agent-board-mcp-essentials` and `agent-board-project-onboarding` skills: more on the `mise.toml` environment — the runner installs from the main checkout (after the merge), a broken declaration blocks new card sessions, shared projects need the owner's approval, and onboarding completes an existing `mise.toml`. Applies once the Agent Board runner and web are deployed and migration `0142` is applied. Requested via an Agent Board card from the Agent Board project.

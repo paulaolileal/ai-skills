@@ -60,9 +60,14 @@ ai-skills/
 ├── scripts/
 │   └── validate-skills.mjs  # validates every SKILL.md frontmatter
 ├── CLAUDE.md          # agent-facing rules for working in this repo (e.g. prompt-audit a skill before committing it)
+├── mise.toml           # development environment (tools and bootstrap check)
 ├── CHANGELOG.md
 └── README.md
 ```
+
+## Development environment
+
+[`mise.toml`](mise.toml) declares the only tool needed (Node). `mise bootstrap` installs it and runs the `bootstrap` task, which checks the repository's scripts and skills.
 
 ## Validating skills
 
