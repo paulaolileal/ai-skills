@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, finishing work, and running a recurring or migration command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, adding or installing a language, tool or system package, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -88,6 +88,14 @@ Pass `prerequisiteCardId` (a card of your own project, normally your own `cardId
 ## Added a language, tool or system package → update `mise.toml` in the same commit
 
 `mise.toml` is the project's environment declaration (`[tools]`, `[bootstrap.packages]` and the `bootstrap` task), and a containerized runner installs from it before a card session starts. Something you installed only in your own session is missing for the next one, so when your change adds a language, a tool or a system package the project needs, declare it in `mise.toml` in that same commit. Library dependencies stay in the stack's own manifest (`package.json` and the like).
+
+The declaration is all the provisioning a dependency needs: don't install it by hand on the runner (`apt-get`, `rustup`, a download script), and don't open an infra card or a manual action for it, even if other instructions send server setup to an infra project. To use it in the current session, run `echo $AGENT_BOARD_AUTO_PROVISION`:
+
+- `1` (the runner's container) and the project has a `mise.toml` → after editing it, install from it at your worktree root:
+  ```bash
+  MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml MISE_TRUSTED_CONFIG_PATHS="$PWD" mise bootstrap --yes --update --only packages,tools,task
+  ```
+- anything else → install nothing, and say in your summary comment what you couldn't test.
 
 For a project without a `mise.toml`, the runner opens the backlog card "Gerar a declaração de ambiente (mise.toml)", once per project. Unless that is your card, leave creating the file to it and don't open a duplicate; name what you added in your summary comment. A cancelled or deleted generation card isn't reopened automatically — a human can request it again with the environment panel's "Gerar declaração" button.
 
@@ -258,7 +266,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Waiting for a card move to start a preview, or assuming a project-level default command |
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
-| Your change adds a language, tool or system package | Declare it in `mise.toml` in the same commit | Installing it only in your own session |
+| Your change adds a language, tool or system package | Declare it in `mise.toml` in the same commit | Installing it by hand, or opening an infra card or manual action for it |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |
