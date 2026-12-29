@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, the project environment (mise.toml), execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, hitting a missing language or system package, finishing work, and running a recurring or migration command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, the project environment (mise.toml), execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, adding or installing a language, tool or system package, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -60,16 +60,6 @@ If a card's scope turns out too large to finish in the current session, don't tr
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`, `executionPermissions`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
-## A language or system package is missing → declare it in `mise.toml`
-
-The project's environment is declared in one place, `mise.toml` at the repository root: `[tools]` (languages and tools), `[bootstrap.packages]` (system packages) and a `[tasks.bootstrap]` task for verification or extra setup. When the project needs something the runner doesn't have, add it there and commit it with your work. Don't install it by hand, register a manual action or open a card on an infra project: a hand install is lost when the runner's container is recreated, and nobody else learns the project needs it. Other version files (`.tool-versions`, `mise.local.toml`) are ignored by the runner.
-
-A runner in a container installs what's declared before a new session starts. It reads the project's main checkout, not your worktree, so your addition takes effect there only after your card's branch is merged. If this session already needs it, and `AGENT_BOARD_AUTO_PROVISION` is `1` (the runner container), run what the runner runs from your worktree: `mise bootstrap --yes --update --only packages,tools,task`. Without that variable you're on someone's own machine: leave it unchanged and report what's missing.
-
-Check an addition before committing it: run that command where the rule above allows it, and otherwise confirm the tool and package names and versions exist. Once a broken declaration is merged, new card sessions of the project don't start on a container runner, including one meant to fix it: the card shows "Precisa de você" with a reason starting with `Ambiente do runner:`.
-
-In a project with more than one member, a declaration changed by anyone other than the runner's owner isn't installed until the owner approves it. That approval is the owner's to give, so don't look for a way around it.
-
 ## A step only a human can do → `add_manual_actions`; a step any agent could do → delegate it instead
 
 Before registering anything with `add_manual_actions`, run this test: could any agent perform this step with its own tools/access — you yourself, later, once something clears; or an agent on a different project? If yes, it is **not** a manual action, no matter how inconvenient it is for you to do it right now in this session:
@@ -87,11 +77,31 @@ If you worded an item wrong, or later realize it's unnecessary, a duplicate, or 
 
 ## Need another of your own projects to act → `request_card_in_project`, never `add_manual_actions` or the public ingestion endpoint
 
-When the real next step isn't something you or a human on *this* project can do, but something a **different project of the same user** needs to do — provisioning/DNS/opening a port on an infra project, or reporting a bug/missing feature in some tool you yourself rely on (the Agent Board ecosystem included) — don't register it as `add_manual_actions` (that tool is for a human acting on *this* card, not for routing work to another project) and don't reach for the public ingestion endpoint (`POST /api/public/report` — that one is for third-party products authenticated by a project API key, not for a project talking to another project of its own owner). Call `request_card_in_project(projectId, targetProjectId, title, description, labelName?, priority?, callerCardId?)` instead — `projectId` is your own project's id (the one making the request), not the target's.
+When the real next step isn't something you or a human on *this* project can do, but something a **different project of the same user** needs to do — provisioning/DNS/opening a port on an infra project, or reporting a bug/missing feature in some tool you yourself rely on (the Agent Board ecosystem included) — don't register it as `add_manual_actions` (that tool is for a human acting on *this* card, not for routing work to another project) and don't reach for the public ingestion endpoint (`POST /api/public/report` — that one is for third-party products authenticated by a project API key, not for a project talking to another project of its own owner). Call `request_card_in_project(projectId, targetProjectId, title, description, labelName?, priority?, prerequisiteCardId?, prerequisiteRequiresDeploy?, callerCardId?)` instead — `projectId` is your own project's id (the one making the request), not the target's.
 
 The tool runs inside your own RLS-scoped session, so it can only succeed against a project the same user is also a member of — there's no separate permission table to configure. `description` is free text; it becomes the created card's **initial comment**, never its instructions — the tool has no `instructions` field at all, so don't try to pass one. Pass your own card's id as `callerCardId` (same convention `create_card` already uses) so the new card's provenance links back to you. The created card lands in `backlog` with `pendingPromptReview: true` and the fixed label `requested-by-project`, exactly like any other card awaiting triage.
 
+Pass `prerequisiteCardId` (a card of your own project, normally your own `cardId`) only when the requested work **can't be done before that card runs** — e.g. the other project has to consume something this card creates. Leave it out when the request must be done first or is independent; a needless dependency just holds the other project's queue. Add `prerequisiteRequiresDeploy: true` when the work needs your card's effect already published, not only merged; it is rejected without `prerequisiteCardId`. How the wait behaves across projects is in [`agent-board-using-card`](../agent-board-using-card/SKILL.md). If the tool has no `prerequisiteCardId` parameter, the deployment predates it: state in `description` what has to happen first, so the human triaging the card can hold it.
+
 **`create_card` enforces this on the server, not just as a documented convention**: when you pass your own `callerCardId` to `create_card` (i.e. you're calling it from inside a card session, not a standalone ad-hoc terminal), the server resolves that card's own project and **rejects the call** if the `projectId` you passed doesn't match it — the error message points at `request_card_in_project` as the correct path. There's no way around this by writing fuller `instructions` of your own: a card session can never create a card directly in a different project, full stop. Always pass your own `cardId` as `create_card`'s `callerCardId` when calling it from a card session, both for this check and so `cancel_card` can later verify you created the card yourself — omitting it would (incorrectly) make the call look like it came from a card-less ad-hoc terminal, which is the one case still allowed to target any project it's a member of (it has no "own project" to pin the new card to).
+
+## Added a language, tool or system package → update `mise.toml` in the same commit
+
+`mise.toml` is the project's environment declaration (`[tools]`, `[bootstrap.packages]` and the `bootstrap` task, for verification or extra setup), and a containerized runner installs from it before a card session starts. The runner ignores other version files (`.tool-versions`, `mise.local.toml`). Something you installed only in your own session is missing for the next one, so when your change adds a language, a tool or a system package the project needs, declare it in `mise.toml` in that same commit. Library dependencies stay in the stack's own manifest (`package.json` and the like).
+
+The declaration is all the provisioning a dependency needs: don't install it by hand on the runner (`apt-get`, `rustup`, a download script — lost when the container is recreated), and don't open an infra card or a manual action for it, even if other instructions send server setup to an infra project. To use it in the current session, run `echo $AGENT_BOARD_AUTO_PROVISION`:
+
+- `1` (the runner's container) and the project has a `mise.toml` → after editing it, install from it at your worktree root:
+  ```bash
+  MISE_OVERRIDE_CONFIG_FILENAMES=mise.toml MISE_TRUSTED_CONFIG_PATHS="$PWD" mise bootstrap --yes --update --only packages,tools,task
+  ```
+- anything else → install nothing, and say in your summary comment what you couldn't test.
+
+The runner reads the project's main checkout, not your worktree, so your addition reaches its own installs only after your card's branch is merged. Check it before committing: run the command above where the rule allows it, otherwise confirm that the tool and package names and versions exist. Once a broken declaration is merged, new card sessions of the project don't start on a containerized runner, including one meant to fix it: the card shows "Precisa de você" with a reason starting with `Ambiente do runner:`.
+
+In a project with more than one member, a declaration changed by anyone other than the runner's owner isn't installed until the owner approves it. That approval is the owner's to give, so don't look for a way around it.
+
+For a project without a `mise.toml`, the runner opens the backlog card "Gerar a declaração de ambiente (mise.toml)", once per project. Unless that is your card, leave creating the file to it and don't open a duplicate; name what you added in your summary comment. A cancelled or deleted generation card isn't reopened automatically — a human can request it again with the environment panel's "Gerar declaração" button.
 
 ## Before finishing → leave `git status` clean
 
@@ -251,16 +261,16 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | Created a queue of chained cards in the backlog | `reorder_backlog_cards(projectId, cardIds)` with only those cards, first to run on top | Relying on creation order, or treating the order as a substitute for `prerequisiteCardId` |
-| The project needs a language or system package | Add it to `mise.toml` and commit | Installing by hand only, a manual action, or an infra card |
 | A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
 | A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded/actually delegable | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
 | Pushing the branch (`git push`) | Nothing — it's the human's standing step at review/merge time | Adding it as a manual action, even under your own no-push policy |
-| Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(projectId, targetProjectId, title, description, ...)` | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
+| Another of your own projects needs to act (infra, a bug/feature in a tool you use) | `request_card_in_project(projectId, targetProjectId, title, description, ...)`, with `prerequisiteCardId` only if it can't be done before your card | `add_manual_actions` (that's for a human on this card) or the public ingestion endpoint |
 | `create_card` from a card session, targeting a different project | Don't — it's rejected (server-enforced via `callerCardId`'s own project); use `request_card_in_project` instead | Assuming fuller `instructions` can work around the rejection |
 | Finished a significant chunk of work | `start_live_preview(cardId, command, ...)`, with `command` read from the project itself | Waiting for a card move to start a preview, or assuming a project-level default command |
 | `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `add_manual_actions` pointing at the Secrets tab | Asking for the secret's value in chat |
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
+| Your change adds a language, tool or system package | Declare it in `mise.toml` in the same commit | Installing it by hand, or opening an infra card or manual action for it |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
 | A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
 | Work is done | `add_card_comment` with a short summary, and `stop_live_preview` if a preview is running | Writing the summary into `instructions`, or leaving the preview/tunnel running |

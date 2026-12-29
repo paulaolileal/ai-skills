@@ -1,6 +1,6 @@
 ---
 name: agent-board-project-onboarding
-description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, declaring the environment in mise.toml, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. There is no MCP tool that does this setup by itself (the MCP endpoint never has filesystem access to a project's repo) — this skill sequences the agent's own file tools with the existing MCP primitives instead. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
+description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, completing the environment in mise.toml, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. There is no MCP tool that does this setup by itself (the MCP endpoint never has filesystem access to a project's repo) — this skill sequences the agent's own file tools with the existing MCP primitives instead. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
 ---
 
 # Agent Board — Project Onboarding
@@ -19,9 +19,9 @@ Read, don't assume: `package.json` (scripts, dependencies), `README`, any existi
 
 Everything in this section is git-tracked or additive — do it without asking step-by-step confirmation first; there's nothing here a human can't trivially revert.
 
-### `mise.toml` — declare the toolchain
+### `mise.toml` — complete the toolchain
 
-Create or complete `mise.toml` at the repository root from the toolchain list, and commit it. It's the only file the runner installs the environment from, so versions that live only in `.nvmrc`, `.tool-versions` or a `Dockerfile` have to be repeated there. See "A language or system package is missing" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the sections it takes and how to verify it.
+When the repo already has a `mise.toml`, add what the toolchain list has and it lacks, and commit it. It's the only file the runner installs the environment from, so versions that live only in `.nvmrc`, `.tool-versions` or a `Dockerfile` have to be repeated there. When there's none, the runner opens its own card to generate it: unless that is your card, don't create the file, and list the toolchain in the final summary. See "Added a language, tool or system package" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for how to install from it and check it.
 
 ### `CLAUDE.md` — write or complete an `## AgentBoard` section
 
@@ -83,7 +83,7 @@ For every env var from step 1 that isn't already covered by `list_project_secret
 
 Nothing in this flow may duplicate what's already there. Before each mutation:
 
-- `mise.toml`: add only what's missing, and keep the versions already declared.
+- `mise.toml`: when it exists, add only what's missing, and keep the versions already declared.
 - `CLAUDE.md`: only add the `## AgentBoard` section if it's missing; don't rewrite a section that's already correct.
 - `set_column_actions`: read `columnActions` via `get_project` first (see above) and only add what's missing from the merged array.
 - `create_project_command`: `list_project_commands`/`list_user_commands` first.
