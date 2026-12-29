@@ -1,6 +1,6 @@
 ---
 name: agent-board-project-onboarding
-description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, completing the environment in mise.toml, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. There is no MCP tool that does this setup by itself (the MCP endpoint never has filesystem access to a project's repo) — this skill sequences the agent's own file tools with the existing MCP primitives instead. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
+description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, completing the environment in mise.toml, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
 ---
 
 # Agent Board — Project Onboarding
@@ -17,11 +17,11 @@ Read, don't assume: `package.json` (scripts, dependencies), `README`, any existi
 
 ## 2. Apply directly what's safe and reversible
 
-Everything in this section is git-tracked or additive — do it without asking step-by-step confirmation first; there's nothing here a human can't trivially revert.
+Everything in this section is git-tracked, or additive when done as described below — do it without asking step-by-step confirmation first; there's nothing here a human can't trivially revert.
 
 ### `mise.toml` — complete the toolchain
 
-When the repo already has a `mise.toml`, add what the toolchain list has and it lacks, and commit it. It's the only file the runner installs the environment from, so versions that live only in `.nvmrc`, `.tool-versions` or a `Dockerfile` have to be repeated there. When there's none, the runner opens its own card to generate it: unless that is your card, don't create the file, and list the toolchain in the final summary. See "Added a language, tool or system package" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for how to install from it and check it.
+When the repo already has a `mise.toml`, add what the toolchain list has and it lacks, and commit it. It's the only file the runner installs the environment from, so versions that live only in `.nvmrc`, `.tool-versions` or a `Dockerfile` have to be repeated there: languages and tools under `[tools]`, system packages under `[bootstrap.packages]`. If you add or change `[tasks.bootstrap]` (dependency install, then a quick check that fails when the project isn't ready to develop), keep it repeatable and non-interactive, start no services and depend on no secret, since it runs at every environment install. When there's none, the runner opens its own card to generate it: unless that is your card, don't create the file, and list the toolchain in the final summary. See "Added a language, tool or system package" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for how to install from it and check it.
 
 ### `CLAUDE.md` — write or complete an `## AgentBoard` section
 
@@ -43,6 +43,8 @@ With a group, list each sibling's name and id instead of that second line.
 `set_column_actions` **replaces** the full action list for the column you pass — it is not an append. Always call `get_project` first and read `columnActions[column]`, then send back that array plus whatever you're adding; sending only the new entry silently deletes every action already configured there (including ones a human set up by hand).
 
 Map what step 1 found onto a column that makes sense for it — typically lint/typecheck/test/build as `before` on `desenvolvimento`, and deploy-shaped commands as `before`/`after` on `deploy`. For a migration command specifically, prefer wiring a dry-run as the gating `before` step and the real apply as the `after` step once an approved template exists for both (see the next section) — don't invent a one-shot "just apply it" action.
+
+Toolchain installs belong in `mise.toml`, not in a column action. Library installs the other actions need (`npm ci`) can stay there.
 
 Column actions can't leave uncommitted changes behind: on a checkout that started clean, they are reverted when the action finishes. An action that must deliver a file change (formatter, code generation, version bump) has to commit it.
 

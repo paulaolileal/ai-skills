@@ -10,6 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `mise.toml` declaring the development environment (Node 22), with a `bootstrap` task that syntax-checks the changelog rollover script and validates every skill.
 
+### Changed
+
+- `agent-board-project-onboarding` skill: states where each toolchain item goes in `mise.toml`, what a `bootstrap` task must respect and that toolchain installs don't belong in column actions; shorter trigger description.
+
+### Fixed
+
+- README: listed the `agent-board-project-onboarding` skill, which was missing from the skills table.
+
 ## [2026-12-29]
 
 ### Added
