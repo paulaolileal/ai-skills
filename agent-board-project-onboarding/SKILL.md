@@ -1,6 +1,6 @@
 ---
 name: agent-board-project-onboarding
-description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. There is no MCP tool that does this setup by itself (the MCP endpoint never has filesystem access to a project's repo) — this skill sequences the agent's own file tools with the existing MCP primitives instead. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
+description: This skill should be used when an agent is doing the initial Agent Board setup of a project — new, or already partly configured by a human — covering repo analysis, declaring the environment in mise.toml, writing/completing the project's CLAUDE.md with an `## AgentBoard` section, wiring `set_column_actions`/`create_project_command` from what the repo actually has, proposing missing secrets by name only, and posting a final summary. There is no MCP tool that does this setup by itself (the MCP endpoint never has filesystem access to a project's repo) — this skill sequences the agent's own file tools with the existing MCP primitives instead. Triggers include a card asking to "onboard"/set up a project on Agent Board, wiring a freshly added project's CI-equivalent actions, or completing a project's CLAUDE.md with board metadata.
 ---
 
 # Agent Board — Project Onboarding
@@ -9,14 +9,19 @@ There is deliberately no `onboard_project` MCP tool. The MCP endpoint is a state
 
 ## 1. Analyze the repo locally — file tools, not MCP
 
-Read, don't assume: `package.json` (scripts, dependencies), `README`, any existing `CLAUDE.md`, `.env`/`.env.example`, `Dockerfile`, and CI config files. From these, build two lists before touching any MCP tool:
+Read, don't assume: `package.json` (scripts, dependencies), `README`, any existing `CLAUDE.md`, `.env`/`.env.example`, `Dockerfile`, version files (`mise.toml`, `.tool-versions`, `.nvmrc` and the like) and CI config files. From these, build three lists before touching any MCP tool:
 
+- **Toolchain**: the languages, tools and system packages needed to build and test.
 - **Commands**: build/test/lint/typecheck/migrate/deploy, however the repo names them.
 - **Env vars**: every name in `.env`/`.env.example`, plus anything referenced in code (`process.env.X`, `import.meta.env.X` or the stack's equivalent) that isn't already covered by one of those files.
 
 ## 2. Apply directly what's safe and reversible
 
 Everything in this section is git-tracked or additive — do it without asking step-by-step confirmation first; there's nothing here a human can't trivially revert.
+
+### `mise.toml` — declare the toolchain
+
+Create or complete `mise.toml` at the repository root from the toolchain list, and commit it. It's the only file the runner installs the environment from, so versions that live only in `.nvmrc`, `.tool-versions` or a `Dockerfile` have to be repeated there. See "A language or system package is missing" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the sections it takes and how to verify it.
 
 ### `CLAUDE.md` — write or complete an `## AgentBoard` section
 
@@ -78,6 +83,7 @@ For every env var from step 1 that isn't already covered by `list_project_secret
 
 Nothing in this flow may duplicate what's already there. Before each mutation:
 
+- `mise.toml`: add only what's missing, and keep the versions already declared.
 - `CLAUDE.md`: only add the `## AgentBoard` section if it's missing; don't rewrite a section that's already correct.
 - `set_column_actions`: read `columnActions` via `get_project` first (see above) and only add what's missing from the merged array.
 - `create_project_command`: `list_project_commands`/`list_user_commands` first.

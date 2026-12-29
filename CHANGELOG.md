@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `agent-board-mcp-essentials` skill: documents how a card session declares the end of its turn — `request_card_completion` (per-requirement report, verified by the runner after the turn, up to 3 attempts on rejection) or `request_user_help` when it can't proceed without the user.
+- `agent-board-mcp-essentials` and `agent-board-project-onboarding` skills: the project environment is declared in `mise.toml` (`[tools]`, `[bootstrap.packages]`, `[tasks.bootstrap]`), so an agent adds a missing language or package there and commits it instead of installing by hand or registering a manual action; onboarding creates the file. Covers when the runner installs it, the blocked session on a broken declaration and the owner approval in shared projects. Applies once the Agent Board runner and web are deployed and migration `0142` is applied. Requested via an Agent Board card from the Agent Board project.
 
 ### Changed
 

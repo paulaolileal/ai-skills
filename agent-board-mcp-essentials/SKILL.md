@@ -1,6 +1,6 @@
 ---
 name: agent-board-mcp-essentials
-description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, finishing work, and running a recurring or migration command.
+description: This skill should be used at the start of (and throughout) any session with Agent Board MCP tools available — a card session or a standalone ad-hoc terminal. Covers the card lifecycle (ids, worktree isolation, splitting or delegating work, human-only steps, the project environment (mise.toml), execution permissions, card moves, live previews, and ending a turn with a summary, completion request or help request), command templates and migrations, the limits of a card-less terminal, and Project Groups. Triggers include starting or resuming such a session, needing another project or the user, hitting a missing language or system package, finishing work, and running a recurring or migration command.
 ---
 
 # Agent Board MCP — Essentials
@@ -59,6 +59,16 @@ With `skip_plan_approval`, record the decisions you took without a human under "
 If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. A chained subcard starts only after its prerequisite reaches "deploy"/"fim" with its branch merged into the base, so it stays queued while the prerequisite sits in "desenvolvimento" — that's expected (conditions in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)). After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`, `executionPermissions`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
+
+## A language or system package is missing → declare it in `mise.toml`
+
+The project's environment is declared in one place, `mise.toml` at the repository root: `[tools]` (languages and tools), `[bootstrap.packages]` (system packages) and a `[tasks.bootstrap]` task for verification or extra setup. When the project needs something the runner doesn't have, add it there and commit it with your work. Don't install it by hand, register a manual action or open a card on an infra project: a hand install is lost when the runner's container is recreated, and nobody else learns the project needs it. Other version files (`.tool-versions`, `mise.local.toml`) are ignored by the runner.
+
+A runner in a container installs what's declared before a new session starts. It reads the project's main checkout, not your worktree, so your addition takes effect there only after your card's branch is merged. If this session already needs it, and `AGENT_BOARD_AUTO_PROVISION` is `1` (the runner container), run what the runner runs from your worktree: `mise bootstrap --yes --update --only packages,tools,task`. Without that variable you're on someone's own machine: leave it unchanged and report what's missing.
+
+Check an addition before committing it: run that command where the rule above allows it, and otherwise confirm the tool and package names and versions exist. Once a broken declaration is merged, new card sessions of the project don't start on a container runner, including one meant to fix it: the card shows "Precisa de você" with a reason starting with `Ambiente do runner:`.
+
+In a project with more than one member, a declaration changed by anyone other than the runner's owner isn't installed until the owner approves it. That approval is the owner's to give, so don't look for a way around it.
 
 ## A step only a human can do → `add_manual_actions`; a step any agent could do → delegate it instead
 
@@ -241,6 +251,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | Created a queue of chained cards in the backlog | `reorder_backlog_cards(projectId, cardIds)` with only those cards, first to run on top | Relying on creation order, or treating the order as a substitute for `prerequisiteCardId` |
+| The project needs a language or system package | Add it to `mise.toml` and commit | Installing by hand only, a manual action, or an infra card |
 | A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
 | A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |
 | A listed manual action is wrong/unneeded/actually delegable | `update_manual_action`/`remove_manual_action` | Leaving it there, or deleting + re-adding (loses done/position) |
