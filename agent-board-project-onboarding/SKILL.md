@@ -79,7 +79,7 @@ For a build/test/migrate/deploy command detected in step 1 that's worth invoking
 For every env var from step 1 that isn't already covered by `list_project_secrets`/`list_shared_secrets` (check both before proposing — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md)):
 
 1. `propose_project_secret` with the name and a description of what it's for / where to get it — **even when the repo's own `.env` already has a real-looking value filled in**. Never pass that value to `set_project_secret` yourself; `propose_project_secret` exists precisely so the agent never needs to know or move a secret's plaintext.
-2. `add_manual_actions` pointing at the project's Secrets tab for that name. This is the one kind of manual action this flow is expected to produce — it's inherent to secrets being human-only to set, not overhead to avoid.
+2. `add_manual_actions` pointing at the project's Secrets tab for that name: onboarding doesn't need the value, so filling it in is a post-development step. This is the one kind of manual action this flow is expected to produce — it's inherent to secrets being human-only to set, not overhead to avoid.
 
 ## 4. Idempotency — this has to work on a project a human already configured
 
