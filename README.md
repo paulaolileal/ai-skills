@@ -13,7 +13,7 @@ These skills started as always-on rules in a personal global `CLAUDE.md`. Rules 
 | [`design-architecture-docs`](design-architecture-docs/SKILL.md) | Keeps `DESIGN.md`/`ARCHITECTURE.md` as consolidated decision indexes, read before planning and updated as decisions are made. |
 | [`ai-knowledge-docs`](ai-knowledge-docs/SKILL.md) | Maintains the `docs/ai-knowledges/` knowledge base: one short, focused doc per subtopic. |
 | [`reusable-scripts`](reusable-scripts/SKILL.md) | Decides whether a one-off utility script should be kept in `scripts/` and registered, instead of discarded. |
-| [`changelog-keeper`](changelog-keeper/SKILL.md) | Creates and maintains `CHANGELOG.md` in Keep a Changelog format, with a deterministic rollover script run before every commit. |
+| [`changelog-keeper`](changelog-keeper/SKILL.md) | Maintains `CHANGELOG.md` in Keep a Changelog format through one fragment file per change in `.changelog.d/`, compiled by a deterministic script once published, so parallel branches don't conflict. |
 | [`agent-board-using-card`](agent-board-using-card/SKILL.md) | Uses Agent Board's structured card fields (`prerequisiteCardId`, `prototypeFirst`, `priority`, `labels`, `packageName`, `executionPermissions`, etc.), including prerequisites across projects, instead of writing that information as free text in `title`/`instructions`, and orders backlog queues with `reorder_backlog_cards`. |
 | [`agent-board-mcp-essentials`](agent-board-mcp-essentials/SKILL.md) | Baseline habits for a card session with Agent Board MCP tools: use the known `cardId`/`projectId` directly, split oversized tasks into subcards, register human-only steps via `add_manual_actions`, keep `mise.toml` up to date with new tooling, leave `git status` clean before ending, declare completion (`request_card_completion`) or ask for help (`request_user_help`), comment via `add_card_comment` only what the completion report doesn't hold, follow the card's execution permissions, and check for an approved command template before running a repeated shell command. |
 | [`agent-board-custom-commands`](agent-board-custom-commands/SKILL.md) | Checks for an existing approved Agent Board command template before running a recurring shell command or proposing a new one; invokes approved templates via `run_project_command`; covers the `{{arg:NAME}}`/`{{secret_env:NAME}}`/`{{secret:NAME}}` placeholder syntax and the project-command vs. user-command distinction. |
@@ -59,7 +59,9 @@ ai-skills/
 │   ├── SKILL.md       # frontmatter (name, description/triggers) + instructions
 │   └── scripts/        # optional bundled scripts
 ├── scripts/
-│   └── validate-skills.mjs  # validates every SKILL.md frontmatter
+│   ├── validate-skills.mjs  # validates every SKILL.md frontmatter
+│   └── test-changelog-rollover.mjs  # tests changelog-keeper's script on temporary git repos
+├── .changelog.d/       # pending changelog entries, one file per change
 ├── CLAUDE.md          # agent-facing rules for working in this repo (e.g. prompt-audit a skill before committing it)
 ├── mise.toml           # development environment (tools and bootstrap check)
 ├── CHANGELOG.md
@@ -82,4 +84,8 @@ On the Agent Board "AI Skills" project it runs as a `before` action on the `depl
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each skill.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each skill. Entries are not written there directly: each change adds a file to `.changelog.d/`, following the [`changelog-keeper`](changelog-keeper/SKILL.md) skill. Its script has its own tests:
+
+```bash
+node --test scripts/test-changelog-rollover.mjs
+```

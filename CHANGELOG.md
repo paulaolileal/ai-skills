@@ -6,18 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added
-
-- `mise.toml` declaring the development environment (Node 22), with a `bootstrap` task that syntax-checks the changelog rollover script and validates every skill.
+## [2026-12-30]
 
 ### Changed
 
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: a delivery package is published as a whole — no publish or deploy request while any of its cards is unfinished, validation without publishing, and no card planned around an earlier one being published. Guidance only. Requested via an Agent Board card from the Agent Board project.
-- `agent-board-project-onboarding` skill: states where each toolchain item goes in `mise.toml`, what a `bootstrap` task must respect and that toolchain installs don't belong in column actions; shorter trigger description.
-
-### Fixed
-
-- README: listed the `agent-board-project-onboarding` skill, which was missing from the skills table.
 
 ## [2026-12-29]
 
@@ -26,15 +19,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `agent-board-mcp-essentials` skill: a card session that adds a language, tool or system package declares it in the project's `mise.toml` in the same commit; also documents the runner's card that generates a missing declaration, how to install from the declaration during the session, and that no manual install, infra card or manual action is needed for it. Applies once the Agent Board runner and web are deployed. Requested via an Agent Board card from another project.
 - `agent-board-mcp-essentials` skill: documents how a card session declares the end of its turn — `request_card_completion` (per-requirement report, verified by the runner after the turn, up to 3 attempts on rejection) or `request_user_help` when it can't proceed without the user.
 - `agent-board-mcp-essentials` and `agent-board-project-onboarding` skills: more on the `mise.toml` environment — the runner installs from the main checkout (after the merge), a broken declaration blocks new card sessions, shared projects need the owner's approval, and onboarding completes an existing `mise.toml`. Applies once the Agent Board runner and web are deployed and migration `0142` is applied. Requested via an Agent Board card from the Agent Board project.
+- `mise.toml` declaring the development environment (Node 22), with a `bootstrap` task that syntax-checks the changelog rollover script and validates every skill.
 
 ### Changed
 
 - `agent-board-mcp-essentials` skill: the per-requirement report goes only in `request_card_completion`; the closing comment now carries just what doesn't fit there (decisions, problems, pending items) and is skipped when there is nothing to add, while comments required by other flows are still posted. Requested via an Agent Board card from another project.
+- `agent-board-project-onboarding` skill: states where each toolchain item goes in `mise.toml`, what a `bootstrap` task must respect and that toolchain installs don't belong in column actions; shorter trigger description.
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: a prerequisite may now be a card of another project, and `request_card_in_project` takes `prerequisiteCardId`/`prerequisiteRequiresDeploy`. A cross-project prerequisite never blocks a board move and, unlike a same-project one, keeps the dependent waiting when cancelled. Applies once the Agent Board web and runners are updated. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials`, `agent-board-custom-commands`, `agent-board-automation-rules` and `agent-board-using-card` skills: the assisted/autonomous execution mode is replaced by per-card execution permissions (`decide_without_asking`, `skip_plan_approval`, `auto_approve_commands`, `move_to_deploy`), including `create_card`'s `executionPermissions`, the server limits on agents moving a card out of "desenvolvimento", and command auto-approval. With `move_to_deploy`, the runner moves a card to "deploy" once its completion is verified. Applies once the Agent Board runner and web are deployed. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: a dependent card starts only when its prerequisite is in "deploy" or "fim" with its branch merged into the base branch (`prerequisiteRequiresDeploy` still waits for "fim"), a prerequisite from another runner must be published first, and an unmerged delivery holds its dependents. Applies once the Agent Board runner and web are deployed. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials`, `agent-board-custom-commands` and `agent-board-project-onboarding` skills: documented two runner behaviors. Uncommitted changes left by column actions and deploy on a clean checkout are reverted, and a dirty, mid-merge/rebase or off-branch checkout is recovered by an agent session before sync, card merge and "Publicar" (commits marked `Checkout-Cleanup: true`). Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials` skill: a resumed card session now has one case where it does get the card's instructions — a conversation that never received them (only the session name) has them delivered by the runner on resume. Applies from the next published runner version. Requested via an Agent Board card from another project.
+
+### Fixed
+
+- README: listed the `agent-board-project-onboarding` skill, which was missing from the skills table.
 
 ## [2026-12-28]
 
@@ -76,23 +75,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2026-12-21]
 
+### Added
+
+- `ARCHITECTURE.md` at the repo root: new decision log, started with the `validate-skills.py` dependency decision below.
+- `CLAUDE.md` at the repo root: instructs any Claude Code session creating or editing a `SKILL.md` to run the `claude-api` skill's `prompt-audit` over the changed file(s) before committing, and apply high/medium-confidence fixes directly — in particular to watch the frontmatter `description` field, which loads into every session's skill listing regardless of whether that skill fires, so per-commit additions there compound into a real cost (as happened to `agent-board-mcp-essentials`, see the entry above). Requested by the user after this repo's first prompt audit, to make the practice durable instead of one-off.
+- `README.md`: documented that the Agent Board runner now reconciles `agent-board-automation-rules`, `agent-board-custom-commands`, `agent-board-mcp-essentials`, `agent-board-prototype-flow`, `agent-board-secrets`, `agent-board-using-card` and `changelog-keeper` onto every user's global skills by default, regardless of their personal manifest (`apps/runner/src/globalSkillsSync.ts`'s `mergeDefaultGlobalSkills` in the agent-board repo). Requested via an Agent Board card from the agent-board project, asking this repo to review whether any skill content assumed these might not be installed yet — none did (the "whenever Agent Board MCP tools are available" triggers are about tool/session availability, not skill-install state), so the fix is documentation only.
+
 ### Fixed
 
 - Agent Board "Aguardando deploy" column: blocked on `repoPath`'s working tree having uncommitted changes (`?? skills-lock.json`). The lock file, generated by `skills.sh` when `skill-creator` was installed project-locally from `anthropics/skills`, was never committed — unlike the same `skills-lock.json` pattern already tracked in this user's other projects (`agent-board`, `home-stock`). Added a `.gitignore` entry for `.claude/skills/` (the restorable, locally-installed skill content) and committed `skills-lock.json` itself, matching the sibling repos' convention.
-
-### Added
-
-- `README.md`: documented that the Agent Board runner now reconciles `agent-board-automation-rules`, `agent-board-custom-commands`, `agent-board-mcp-essentials`, `agent-board-prototype-flow`, `agent-board-secrets`, `agent-board-using-card` and `changelog-keeper` onto every user's global skills by default, regardless of their personal manifest (`apps/runner/src/globalSkillsSync.ts`'s `mergeDefaultGlobalSkills` in the agent-board repo). Requested via an Agent Board card from the agent-board project, asking this repo to review whether any skill content assumed these might not be installed yet — none did (the "whenever Agent Board MCP tools are available" triggers are about tool/session availability, not skill-install state), so the fix is documentation only.
-
-## [2026-12-21]
-
-### Added
-
-- `CLAUDE.md` at the repo root: instructs any Claude Code session creating or editing a `SKILL.md` to run the `claude-api` skill's `prompt-audit` over the changed file(s) before committing, and apply high/medium-confidence fixes directly — in particular to watch the frontmatter `description` field, which loads into every session's skill listing regardless of whether that skill fires, so per-commit additions there compound into a real cost (as happened to `agent-board-mcp-essentials`, see the entry above). Requested by the user after this repo's first prompt audit, to make the practice durable instead of one-off.
-- `ARCHITECTURE.md` at the repo root: new decision log, started with the `validate-skills.py` dependency decision below.
-
-### Fixed
-
 - Agent Board "deploy" column `before` action: fixed the shell command to call `python3` instead of `python` (the runner has no `python` binary).
 - `scripts/validate-skills.py`: dropped the PyYAML dependency, which made the deploy-column check fail outright (`ModuleNotFoundError: No module named 'yaml'`) since the runners have no `pip`/`ensurepip`. Replaced with a small stdlib-only parser scoped to the flat `name`/`description` frontmatter actually used in this repo; covered by synthetic good/bad frontmatter test cases run manually (quoted/unquoted scalars, unquoted `: `, unterminated quotes, missing fields, name/folder mismatch).
 

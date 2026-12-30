@@ -9,4 +9,5 @@ description = "Verify that the repository is ready for development"
 run = [
   "node --check changelog-keeper/scripts/changelog-rollover.mjs",
   "node scripts/validate-skills.mjs",
+  "node --test scripts/test-changelog-rollover.mjs",
 ]
