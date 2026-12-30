@@ -54,7 +54,7 @@ Each card grants its agent any subset of four permissions: none is assisted, all
 | `auto_approve_commands` | A command template you propose with this card's `cardId` is approved on the spot, if the account may approve it. |
 | `move_to_deploy` | The runner moves the card to "deploy" after verifying its completion. |
 
-With `skip_plan_approval`, record the decisions you took without a human under "Decisões autônomas" as well. Prototype review (the user's answer in the session, see [`agent-board-prototype-flow`](../agent-board-prototype-flow/SKILL.md)), manual actions, push and publishing stay human under any combination. You can't change a card's permissions, and a card you create never gets more than yours (`executionPermissions` in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)).
+With `skip_plan_approval`, record the decisions you took without a human under "Decisões autônomas" as well. Prototype review (the user's answer in the session, see [`agent-board-prototype-flow`](../agent-board-prototype-flow/SKILL.md)), manual actions, push and publishing are never yours under any combination; a schedule a human saved can still publish your work with no further click (next section). You can't change a card's permissions, and a card you create never gets more than yours (`executionPermissions` in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)).
 
 ### With `decide_without_asking` → never ask the user for a decision or help
 
@@ -67,6 +67,16 @@ The user turned this mode on so the card finishes without them, and the server r
 
 Deciding alone doesn't widen what you're authorized to do: an action that needs an approval you don't have, such as applying a migration for real, stays undone and is reported as left out.
 
+## Reaching "deploy" can publish with no click → complete only what is safe to ship
+
+A human can set "Programar deploy" on the "Aguardando deploy" column: the runner then publishes on its own, either as soon as the column is ready (cards merged, the column's "before" actions passed) or at a set time, for the next deploy only or every one. So a card that reaches "deploy" — moved by the runner under `move_to_deploy`, by a human, a rule or your `move_card` on another card — may go live without anyone looking at it again. Saving the schedule was the human's authorization; it gives you no new one, and you never push or publish yourself.
+
+Only the web configures it. `get_project` shows `deploySchedule` (null = off), but a human can turn it on at any time, so work as if it were on:
+
+- Declare completion only for work that can go live as it is. Check beforehand whatever you would have left for a review before publishing, including a migration's dry run, since the column's "after" action may apply it unattended.
+- A manual action doesn't hold a publication. If production would break without a human step first (e.g. a secret's real value or a third-party setting), make the change tolerate its absence (safe fallback, feature off by default). If it can't, don't declare completion: call `request_user_help` saying what has to happen before the card is published (with `decide_without_asking`, leave that part out and report it).
+- The publication takes the whole column. The schedule's "only if the package is complete" option (on by default, can be unchecked) holds it while a card of a package in the column is in "backlog" or "desenvolvimento". It only sees cards that already exist and carry that package: create every card of a delivery up front with the same `packageName`.
+
 ## Task too big for one session → split into subcards
 
 If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. A chained subcard starts only after its prerequisite reaches "deploy"/"fim" with its branch merged into the base, so it stays queued while the prerequisite sits in "desenvolvimento" — that's expected (conditions in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)). After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
@@ -77,7 +87,7 @@ See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full 
 
 ## A step a human takes after development → `add_manual_actions`; anything else is not a manual action
 
-A manual action ("ação manual") is only a step a human takes **after** the development is finished, e.g. installing and testing a package built by CI, or approving something in a third-party console. Register it while the card is in "desenvolvimento". A pending item doesn't stop completion or the move to "deploy"; it only keeps the card out of "fim". "Publicar" still publishes the card, which then stays in "deploy" until a human checks the items off and moves it.
+A manual action ("ação manual") is only a step a human takes **after** the development is finished, e.g. installing and testing a package built by CI, or approving something in a third-party console. Register it while the card is in "desenvolvimento". A pending item doesn't stop completion or the move to "deploy"; it only keeps the card out of "fim". A publication, clicked or scheduled, still takes the card, which then stays in "deploy" until a human checks the items off and moves it.
 
 Before registering anything with `add_manual_actions`, run this test: could any agent perform this step with its own tools/access — you yourself, later, once something clears; or an agent on a different project? If yes, it is **not** a manual action, no matter how inconvenient it is for you to do it right now in this session:
 
@@ -231,7 +241,7 @@ A card session must never apply a migration for real — only ever dry-run it. P
 - **A dedicated dry-run template** (e.g. a separate `pg-migrate-dryrun` alongside a real-apply `pg-migrate`): always call the dry-run-named template from a card session, never the real-apply one. This may already be technically blocked when the real-apply template has `columnActionOnly: true`, but don't rely on that flag's absence as permission.
 - **Dry run as an argument of the same template** (e.g. a single `pg-migrate` template whose `argsSchema` declares a `dryRun` arg): omitting that argument, or passing a falsy value for it, can apply the migration for real. Always pass it explicitly, e.g. `run_project_command({ "projectId": "...", "templateName": "pg-migrate", "args": { "dryRun": "true" } })`.
 
-When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it (with `decide_without_asking`, don't invoke it, and report it as left out). The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
+When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it (with `decide_without_asking`, don't invoke it, and report it as left out). The real apply is always a deploy-column action a human configured (a scheduled publication can run it with no click), never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
 
 ## A product spanning several repositories → one project per repository, grouped with a Project Group
 
@@ -288,6 +298,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
 | Your card's package still has unfinished cards | Validate with tests, preview or dry run | Asking to publish or deploy, even just to test |
+| Your change would break production until a human does something | Make it safe without the step, or `request_user_help` before completing | A manual action, expecting it to hold the publication |
 | Created a queue of chained cards in the backlog | `reorder_backlog_cards(projectId, cardIds)` with only those cards, first to run on top | Relying on creation order, or treating the order as a substitute for `prerequisiteCardId` |
 | A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
 | A step **only a human** can do, **after** development (identity/authority/offline access an agent can't substitute) | `add_manual_actions`; the card can still complete and go to "deploy" | Mentioning it only in the final chat message |

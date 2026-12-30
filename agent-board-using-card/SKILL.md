@@ -36,7 +36,7 @@ When a dependent card stays queued on a same-project prerequisite, check it for:
 
 - a merge error or conflict;
 - work that hasn't reached the base branch, such as new commits or uncommitted files that keep it from merging;
-- a run on a different runner: it has to be published ("Publicar") first, and moving it to `fim` by hand doesn't count.
+- a run on a different runner: it has to be published first ("Publicar" or a scheduled publication), and moving it to `fim` by hand doesn't count.
 
 ```json
 create_card({
@@ -127,7 +127,7 @@ create_card({
 
 #### A package is published as a whole
 
-A package is one delivery, not only a box on the board: publishing some of its cards without the rest can break what works in production today. Nothing on the board enforces this, so it is on you:
+A package is one delivery, not only a box on the board: publishing some of its cards without the rest can break what works in production today. All cards of one delivery take the same `packageName`, set when they are created. The only enforcement is for scheduled publications ("Programar deploy"): by default they wait while a card of the package is in `backlog` or `desenvolvimento`. The option can be unchecked and the "Publicar" button ignores it, so it is still on you:
 
 - While any card of the package hasn't reached `deploy` or `fim`, don't ask for publishing or a deploy, not even to test something — neither in chat, in a comment, in `request_user_help` nor as a manual action. To see where the others stand, look for cards with your card's `packageId` in `list_cards`.
 - Validate each card without publishing: automated tests, a local run or preview, dry runs. Leave what can only be checked in production until every card of the package is ready.

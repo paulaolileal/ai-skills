@@ -127,6 +127,8 @@ that would take the card out of "desenvolvimento" is refused unless the card gra
 `trigger_event` to get around the refusal; leave the move to the runner or a human.
 Rules fired by their own events aren't restricted.
 
+A `move_card` to "deploy" can lead to publication with no click, when a human has set "Programar deploy" on that column. Say so when proposing a rule that does it, so the human enabling it knows.
+
 ## Debugging why a rule did, didn't, or won't fire
 
 `list_automation_runs(projectId, limit?)` is the honest log: a row only exists for a rule whose

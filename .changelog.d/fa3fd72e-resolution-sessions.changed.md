@@ -1,1 +1,0 @@
-- `agent-board-mcp-essentials` skill: a dirty checkout, sync conflicts, merge failures and "Resolver" now run in resolution sessions of their own instead of the single project session, and every resolution session may edit and commit despite the card-less rule.

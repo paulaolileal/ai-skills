@@ -138,7 +138,7 @@ value is needed:
 - **To keep developing** (e.g. a preview that won't start without it) → `request_user_help`. On a
   card with `decide_without_asking` it is refused: go on without the value and report what was left
   out.
-- **Only after development is finished** (e.g. the published system reads it) → `add_manual_actions`:
+- **Only after development is finished** (e.g. the published system reads it) → `add_manual_actions`. A scheduled publication can go out before the value is filled in, so the code has to tolerate it missing (see "Reaching \"deploy\" can publish with no click" in [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md)):
 
 ```json
 add_manual_actions({
