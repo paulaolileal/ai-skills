@@ -11,7 +11,7 @@ The Agent Board card schema (`create_card`/`update_card`) has dedicated fields f
 
 Call these first so you reuse what the project already has instead of creating near-duplicates:
 
-- `list_labels` — reuse an existing type/category chip name (e.g. `bug`, `ui`, `performance`) instead of creating `"UI"` next to an existing `"ui"`.
+- `list_labels` — reuse an existing type/category chip name (e.g. `bug`, `ui`, `performance`) instead of creating `"interface"` next to an existing `"ui"`.
 - `list_packages` — reuse an existing delivery package name instead of creating a near-duplicate for the same feature.
 - `list_project_members` — get a valid `assignedUserId` before assigning a card to someone.
 
@@ -95,9 +95,11 @@ create_card({
 
 Free-text tags like `bug`, `ui`, `performance`. Call `list_labels` first to reuse an existing name instead of creating a near-duplicate. Works in any column except `fim`.
 
+Chip names are always lowercase: the board lowercases and trims whatever is written, so write them that way and expect to read them back that way. Two names are reserved by the board: `canceled` (archived/cancelled card) and `external` (card opened through the public ingestion endpoint).
+
 ```json
 list_labels({ "projectId": "06f63b04-8792-4226-b46f-e6aa92555466" })
-// -> reuse "bug" if it already exists instead of creating "Bug"
+// -> reuse "bug" if it already exists instead of creating "bugs"
 
 create_card({
   "projectId": "06f63b04-8792-4226-b46f-e6aa92555466",

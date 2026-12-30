@@ -42,7 +42,7 @@ add_card_comment({
 
 ## 4. No similar proposal → register a new one
 
-Call `list_labels` on the AI Skills project first to confirm the exact spelling of the existing `skill` label (reuse it; never create a near-duplicate like `"Skill"` or `"skills"`). What to call next depends on which project this session is already running in:
+Call `list_labels` on the AI Skills project first to confirm the exact spelling of the existing `skill` label (reuse it; never create a near-duplicate like `"skills"` or `"skill-proposal"`). What to call next depends on which project this session is already running in:
 
 ### 4a. This session is already running in the AI Skills project
 
