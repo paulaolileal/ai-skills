@@ -123,6 +123,15 @@ create_card({
 })
 ```
 
+#### A package is published as a whole
+
+A package is one delivery, not only a box on the board: publishing some of its cards without the rest can break what works in production today. Nothing on the board enforces this, so it is on you:
+
+- While any card of the package hasn't reached `deploy` or `fim`, don't ask for publishing or a deploy, not even to test something — neither in chat, in a comment, in `request_user_help` nor as a manual action. To see where the others stand, look for cards with your card's `packageId` in `list_cards`.
+- Validate each card without publishing: automated tests, a local run or preview, dry runs. Leave what can only be checked in production until every card of the package is ready.
+- Plan the cards so none needs an earlier one already published. Within a package, chain them with `prerequisiteCardId` alone, which already delivers the earlier card's code, and leave `prerequisiteRequiresDeploy` off.
+- If publishing part of it early can't be avoided, that part must be harmless on its own (backward compatible with what is running). Tell the user that it goes first and why.
+
 ### `callerCardId` — enforces `create_card` stays inside its own project
 
 Pass your own card's `cardId` as `callerCardId` whenever you call `create_card` from a card session (omit it only from a standalone/ad-hoc terminal, which has no "own project" to enforce against). This isn't just provenance for `cancel_card` to verify later — the server **rejects** the call outright if `projectId` doesn't match `callerCardId`'s own project, pointing at `request_card_in_project` instead. There's no `instructions` of your own detailed enough to work around it: a card session can never create a card directly in a different project. See [`agent-board-mcp-essentials`](../agent-board-mcp-essentials/SKILL.md) for the full `create_card` vs. `request_card_in_project` decision and this enforcement's rationale.
@@ -198,7 +207,7 @@ add_card_comment({
 | Needs an approved prototype first | `prototypeFirst: true` | "prototipar antes de implementar" |
 | Urgency | `priority` | "[URGENTE]" in the title |
 | Type/category | `labels` | "tipo: bug" in the instructions |
-| Same feature/delivery grouping | `packageName` | "faz parte da entrega X" |
+| Same feature/delivery grouping, published as a whole | `packageName` | "faz parte da entrega X" |
 | Requires a plan before execution | `planFirst: true` | "planeje antes de começar" |
 | Relevant files | `fileReferences` | "veja o arquivo Y" in prose |
 | Assignee | `assignedUserId` | the person's name in the title |

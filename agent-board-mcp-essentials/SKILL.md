@@ -58,6 +58,8 @@ With `skip_plan_approval`, record the decisions you took without a human under "
 
 If a card's scope turns out too large to finish in the current session, don't try to cram everything into one long instruction or keep expanding scope indefinitely. Use `create_card` to split the remaining work into subtask cards, chaining them with `prerequisiteCardId` when one genuinely depends on another finishing first. A chained subcard starts only after its prerequisite reaches "deploy"/"fim" with its branch merged into the base, so it stays queued while the prerequisite sits in "desenvolvimento" — that's expected (conditions in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)). After creating a queue of subcards, put them in execution order with `reorder_backlog_cards(projectId, cardIds)`, listing only the cards you created so they don't jump ahead of the human's priorities.
 
+Subcards that together make up one delivery share a `packageName`. A package is published as a whole, so plan them so that none needs an earlier one already published — see "A package is published as a whole" in [`agent-board-using-card`](../agent-board-using-card/SKILL.md).
+
 See [`agent-board-using-card`](../agent-board-using-card/SKILL.md) for the full mechanics of `create_card`/`update_card` fields (`prerequisiteCardId`, `priority`, `labels`, `packageName`, `planFirst`, `fileReferences`, `assignedUserId`, `executionPermissions`) — in particular, never describe the dependency in `title`/`instructions` prose; the `prerequisiteCardId` field is what actually gates the card on the board.
 
 ## A step only a human can do → `add_manual_actions`; a step any agent could do → delegate it instead
@@ -70,6 +72,8 @@ Before registering anything with `add_manual_actions`, run this test: could any 
 Reserve `add_manual_actions` strictly for a step that depends on a human's own identity, authority, or offline access that no agent credential can substitute for — e.g. typing a secret's real value into the vault (`propose_project_secret` only flags the name; a human/admin must call `set_project_secret` with the real value — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md)), clicking "approve" inside a third-party console tied to the human's own account, a judgment call outside your authorization, or flipping a feature flag only a human can reach. "An agent could do this, just not me, not now" is a reason to open a follow-up card, never grounds for a manual action.
 
 Never register pushing the branch (`git push`) as a manual action, even when your own policy forbids you from pushing yourself — `add_manual_actions`'s own tool description excludes it explicitly. Push is the standing step a human takes at review/merge time for every card, not something specific to this delivery for the checklist to track; listing it only blocks `move_card` for no reason.
+
+If your card belongs to a package with cards still short of "deploy"/"fim", don't register publishing or deploying as a step, even to test something: publishing part of a package can break production.
 
 Once you've confirmed a step really does need a human, register it with `add_manual_actions`. Do this even if you also mention it in your final message. `add_manual_actions` is the only place the project's humans will **reliably** see a pending manual step: a card can be resumed, reviewed, or handed off long after your final message scrolled out of view, but the manual-actions list stays attached to the card itself.
 
@@ -164,6 +168,8 @@ request_card_completion({
 ```
 
 Report `done` and `tested` as they really are; when something wasn't tested, say so.
+
+On a card of a package, finishing doesn't call for publishing: while other cards of it are short of "deploy"/"fim", don't ask for a publish or deploy in chat, a comment or `request_user_help`. Test without publishing, and record what can only be checked in production as not tested.
 
 The call only marks completion as "solicitada". After your turn ends, the runner requires a clean worktree, a new commit, no pending manual action, an approved prototype when the card has one, and the deploy column's "before" commands passing in your worktree. It then records "verificada" or "rejeitada".
 
@@ -264,6 +270,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | In a standalone ad-hoc terminal and the task involves a code change | `create_card` describing the change, so it goes through the normal column/deploy flow | Editing the code directly there — no card means no path to "Aguardando deploy"/publish |
 | Acting on a card from a session not running it (or any card) | Pass that card's `cardId` as the explicit target (`list_cards` to find it) | Assume the tool requires being "inside" a card session |
 | Task too big for one session | `create_card` + `prerequisiteCardId` to chain subcards | One giant `instructions` trying to cover everything |
+| Your card's package still has unfinished cards | Validate with tests, preview or dry run | Asking to publish or deploy, even just to test |
 | Created a queue of chained cards in the backlog | `reorder_backlog_cards(projectId, cardIds)` with only those cards, first to run on top | Relying on creation order, or treating the order as a substitute for `prerequisiteCardId` |
 | A step **any agent** could still do, just not you/not now | `create_card` (+ `prerequisiteCardId`) on this project, or `request_card_in_project` on another | `add_manual_actions` — that's not a fallback for "inconvenient right now" |
 | A step **only a human** can do (identity/authority/offline access an agent can't substitute) | `add_manual_actions` | Mentioning it only in the final chat message |

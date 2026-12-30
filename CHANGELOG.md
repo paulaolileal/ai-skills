@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-using-card` and `agent-board-mcp-essentials` skills: a delivery package is published as a whole — no publish or deploy request while any of its cards is unfinished, validation without publishing, and no card planned around an earlier one being published. Guidance only. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-project-onboarding` skill: states where each toolchain item goes in `mise.toml`, what a `bootstrap` task must respect and that toolchain installs don't belong in column actions; shorter trigger description.
 
 ### Fixed
