@@ -55,6 +55,19 @@ create_automation_rule({
 check `nextRunAt` on a schedule rule to confirm it's actually queued to fire when you expect, and
 `lastRunAt` together with `list_automation_runs` to confirm it did.
 
+## Chip names in conditions and actions
+
+Chip names are always lowercase, so write `labelNames` conditions and `add_label`/`remove_label`
+actions that way. The board reserves `external` (card opened through the public ingestion endpoint)
+and `canceled` (archived/cancelled card).
+
+## `apply_prompt_preset` needs a `presetId` from `list_prompt_presets`
+
+Take the id from `list_prompt_presets` for this project, both for the tool and for the rule action.
+The list holds only presets users created (the project's and your personal ones) and can be empty:
+the board has no built-in presets, and `builtin:...` ids are rejected. With no suitable preset,
+don't make up an id — a human has to create the preset on the board first.
+
 ## `create_card` as an action with no fixed target card
 
 Every other action type (`move_card`, `add_label`, `remove_label`, `set_priority`, `add_comment`,

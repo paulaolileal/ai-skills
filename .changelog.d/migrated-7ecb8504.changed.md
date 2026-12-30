@@ -1,0 +1,1 @@
+- `CLAUDE.md`: the prompt-audit section became "Ao criar ou editar uma skill" — new skills and behavior changes go through `skill-creator` (evals and `description` optimization are proposed before running), and audits and tests target the latest Claude Sonnet (today `claude-sonnet-5-6`) instead of the session's model. README updated to match.
