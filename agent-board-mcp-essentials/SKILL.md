@@ -47,12 +47,23 @@ Each card grants its agent any subset of four permissions: none is assisted, all
 
 | Permission | Effect |
 | --- | --- |
-| `decide_without_asking` | Nobody answers questions: `AskUserQuestion` is denied and a turn can't end waiting for a reply. Pick the best option, keep going, and record each decision and its reason in a card comment under "Decisões autônomas". |
+| `decide_without_asking` | Nobody answers questions: `AskUserQuestion` is denied and a turn can't end waiting for a reply. You also never turn to the user for a decision or help (see below). |
 | `skip_plan_approval` | Even with `planFirst`, don't enter Plan Mode: post the plan as a card comment and implement. |
 | `auto_approve_commands` | A command template you propose with this card's `cardId` is approved on the spot, if the account may approve it. |
 | `move_to_deploy` | The runner moves the card to "deploy" after verifying its completion. |
 
 With `skip_plan_approval`, record the decisions you took without a human under "Decisões autônomas" as well. Prototype review, manual actions, push and publishing stay human under any combination. You can't change a card's permissions, and a card you create never gets more than yours (`executionPermissions` in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)).
+
+### With `decide_without_asking` → never ask the user for a decision or help
+
+The user turned this mode on so the card finishes without them, and the server refuses `request_user_help` on such a card. This overrides any other guidance, in this skill or another, that says to ask the user:
+
+- Never call `request_user_help`, whatever the reason.
+- Pick the best option yourself, keep going, and record each decision and its reason in a card comment under "Decisões autônomas".
+- If part of the work is really impossible (e.g. a missing access), deliver everything else, and say what was left out and why both in a card comment and in `request_card_completion`.
+- Don't use `add_manual_actions` to ask for a decision or for help. It still holds a concrete step only a human can perform (see below).
+
+Deciding alone doesn't widen what you're authorized to do: an action that needs an approval you don't have, such as applying a migration for real, stays undone and is reported as left out.
 
 ## Task too big for one session → split into subcards
 
@@ -69,7 +80,7 @@ Before registering anything with `add_manual_actions`, run this test: could any 
 - It belongs on *this* project, for whichever agent picks the work up next → `create_card`, with `prerequisiteCardId` when it genuinely has to wait (see the subcards section above).
 - It belongs to a *different* project you're also a member of (infra, a bug/missing feature in a tool you depend on) → `request_card_in_project` (see its own section below).
 
-Reserve `add_manual_actions` strictly for a step that depends on a human's own identity, authority, or offline access that no agent credential can substitute for — e.g. typing a secret's real value into the vault (`propose_project_secret` only flags the name; a human/admin must call `set_project_secret` with the real value — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md)), clicking "approve" inside a third-party console tied to the human's own account, a judgment call outside your authorization, or flipping a feature flag only a human can reach. "An agent could do this, just not me, not now" is a reason to open a follow-up card, never grounds for a manual action.
+Reserve `add_manual_actions` strictly for a step that depends on a human's own identity, authority, or offline access that no agent credential can substitute for — e.g. typing a secret's real value into the vault (`propose_project_secret` only flags the name; a human/admin must call `set_project_secret` with the real value — see [`agent-board-secrets`](../agent-board-secrets/SKILL.md)), clicking "approve" inside a third-party console tied to the human's own account, a judgment call outside your authorization (not on a card with `decide_without_asking`), or flipping a feature flag only a human can reach. "An agent could do this, just not me, not now" is a reason to open a follow-up card, never grounds for a manual action.
 
 Never register pushing the branch (`git push`) as a manual action, even when your own policy forbids you from pushing yourself — `add_manual_actions`'s own tool description excludes it explicitly. Push is the standing step a human takes at review/merge time for every card, not something specific to this delivery for the checklist to track; listing it only blocks `move_card` for no reason.
 
@@ -173,11 +184,11 @@ On a card of a package, finishing doesn't call for publishing: while other cards
 
 The call only marks completion as "solicitada". After your turn ends, the runner requires a clean worktree, a new commit, no pending manual action, an approved prototype when the card has one, and the deploy column's "before" commands passing in your worktree. It then records "verificada" or "rejeitada".
 
-- **Rejected**: a message starting with `[Agent Board]` lists the failures. Fix them, commit and call again. If the fix depends on the user (a manual action, a prototype review), call `request_user_help`. After 3 rejected attempts the runner stops sending them back: the card stays in "desenvolvimento" with a comment until the user asks for an adjustment.
+- **Rejected**: a message starting with `[Agent Board]` lists the failures. Fix them, commit and call again. If the fix depends on the user (a manual action, a prototype review), call `request_user_help`; with `decide_without_asking`, fix what you can, say in a comment what depends on the user, and call `request_card_completion` again. After 3 rejected attempts the runner stops sending them back: the card stays in "desenvolvimento" with a comment until the user asks for an adjustment.
 - After a later commit or a new request from the user, the previous declaration is cleared: call it again when done.
 - A task that produced no commit stays "solicitada" for the user to close. Don't create a filler commit to get it verified.
 
-**Can't proceed without the user** → `request_user_help(cardId, projectId, reason)`, with a `reason` in Brazilian Portuguese that says what you need. It shows on the card and is posted as a comment, so don't post it again. With `decide_without_asking`, a pending decision doesn't block you: make it. A concrete step only a human can perform still goes in `add_manual_actions`.
+**Can't proceed without the user** → `request_user_help(cardId, projectId, reason)`, with a `reason` in Brazilian Portuguese that says what you need. It shows on the card and is posted as a comment, so don't post it again. A concrete step only a human can perform goes in `add_manual_actions`. With `decide_without_asking` this path doesn't exist: end with `request_card_completion`, stating what was left out (see "Execution permissions").
 
 ## Moving cards
 
@@ -214,7 +225,7 @@ A card session must never apply a migration for real — only ever dry-run it. P
 - **A dedicated dry-run template** (e.g. a separate `pg-migrate-dryrun` alongside a real-apply `pg-migrate`): always call the dry-run-named template from a card session, never the real-apply one. This may already be technically blocked when the real-apply template has `columnActionOnly: true`, but don't rely on that flag's absence as permission.
 - **Dry run as an argument of the same template** (e.g. a single `pg-migrate` template whose `argsSchema` declares a `dryRun` arg): omitting that argument, or passing a falsy value for it, can apply the migration for real. Always pass it explicitly, e.g. `run_project_command({ "projectId": "...", "templateName": "pg-migrate", "args": { "dryRun": "true" } })`.
 
-When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it. The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
+When a template's `argsSchema`/description leaves any doubt about which shape it uses, don't guess — ask a human before invoking it (with `decide_without_asking`, don't invoke it, and report it as left out). The real apply is always a deploy-column action a human configured, never something a card session triggers itself — this applies to every project, not only ones with `worktree_mode` on.
 
 ## A product spanning several repositories → one project per repository, grouped with a Project Group
 
@@ -258,7 +269,7 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 - `archive_card` — archives any card (including one created from the UI, except one in "desenvolvimento") in one call. Don't reach for the fragile `add_card_label("Cancelado")` + `move_card(cardId, "fim")` combo (order matters and it's easy to get backwards) when this does the same thing directly.
 - `list_runners_for_project` — read-only diagnostic listing of your runners for a project: `isDefault`, `isProjectPreferred`, checkout and skills-sync status, plus your runners not registered there. Useful to figure out *why* a card or command isn't running (wrong runner picked, clone stuck or failed, no default to break a tie) before assuming something else is broken. It never exposes runner credentials/tickets; approving or revoking a runner stays human-only, UI-only.
 
-  A card's runner is chosen in this order: the card's own pinned runner → the runner it already started on (a started card stays there, and waits if that runner is offline) → the user's preferred runner for the project → their default runner → their other runners. The preferred runner is not a pin: if it is offline, an unstarted card goes to the next one. The human sets this preference in the project's settings in the UI; no MCP tool sets it, so ask them when it needs to change.
+  A card's runner is chosen in this order: the card's own pinned runner → the runner it already started on (a started card stays there, and waits if that runner is offline) → the user's preferred runner for the project → their default runner → their other runners. The preferred runner is not a pin: if it is offline, an unstarted card goes to the next one. The human sets this preference in the project's settings in the UI; no MCP tool sets it, so ask them when it needs to change (with `decide_without_asking`, note it in a card comment instead).
 
 ## Quick reference
 
@@ -283,12 +294,13 @@ The product rules behind these tools are easy to get wrong, so keep them straigh
 | Project has `worktree_mode` on and the card's worktree is new | Install dependencies (`npm ci`/equivalent) in the worktree yourself before calling `start_live_preview` | Assuming `node_modules` already exists, or that it runs against the shared `repoPath` |
 | Your change adds a language, tool or system package | Declare it in `mise.toml` in the same commit | Installing it by hand, or opening an infra card or manual action for it |
 | About to end a card's work | Run `git status`: commit what belongs to the delivery, remove your own temporaries | Ending with modified or untracked files in the worktree |
-| A decision or approval the card's permissions don't cover | Ask the human | Assuming it because another permission is granted |
+| A decision or approval the card's permissions don't cover | Ask the human; with `decide_without_asking`, decide what is yours to decide and leave the unapproved action undone, reporting it | Assuming it because another permission is granted |
 | Work is done | Requirements in `request_card_completion`; `add_card_comment` only for decisions, problems and pending items; `stop_live_preview` if a preview is running | Repeating the requirements in a comment, writing results into `instructions`, or leaving the preview/tunnel running |
 | Your own card's work is done | Commit, post the closing comment if needed, stop any live preview, call `request_card_completion`, and stop | Calling `move_card` on your own card, or ending the turn without a declaration |
 | Another card in "desenvolvimento" should move or be archived | Leave it and say so in a comment, unless it grants `move_to_deploy`, is `verified` and the target is "deploy" | Retrying through `archive_card`, `cancel_card` or an automation rule |
 | The completion was rejected | Fix the listed failures, commit, call `request_card_completion` again | Ending the turn with the failure unaddressed |
-| Can't proceed without the user | `request_user_help` with the reason; concrete human-only steps go in `add_manual_actions` | Ending the turn with the question only in the final chat message |
+| Can't proceed without the user, on a card without `decide_without_asking` | `request_user_help` with the reason; concrete human-only steps go in `add_manual_actions` | Ending the turn with the question only in the final chat message |
+| Stuck or in doubt on a card with `decide_without_asking` | Decide and record it; deliver what is possible and report the rest in a comment and in `request_card_completion` | `request_user_help`, or a manual action asking for a decision or help |
 | About to run a recurring shell command | `list_project_commands`/`list_user_commands`, then `run_project_command` if one matches (`cardId` optional) | Running the raw shell command, or proposing a near-duplicate template |
 | About to apply a migration from a card session | Use the dedicated dry-run template when one exists, or pass the template's own dry-run arg explicitly (e.g. `args: { "dryRun": "true" }`) when it doesn't | Invoking a real-apply template, or omitting/falsifying the dry-run arg |
 | Need to know why a card/command isn't running | `list_runners_for_project` (read-only) | Guessing, or asking a human to check the UI first |

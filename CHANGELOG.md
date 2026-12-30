@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-mcp-essentials` skill: on a card with `decide_without_asking` the agent never calls `request_user_help` (the server refuses it) or uses a manual action to ask for a decision or help; it decides and records it, delivers what is possible and reports the rest in a comment and in `request_card_completion`. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: a delivery package is published as a whole — no publish or deploy request while any of its cards is unfinished, validation without publishing, and no card planned around an earlier one being published. Guidance only. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-project-onboarding` skill: states where each toolchain item goes in `mise.toml`, what a `bootstrap` task must respect and that toolchain installs don't belong in column actions; shorter trigger description.
 
