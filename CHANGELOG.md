@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `CLAUDE.md`: the prompt-audit section became "Ao criar ou editar uma skill" — new skills and behavior changes go through `skill-creator` (evals and `description` optimization are proposed before running), and audits and tests target the latest Claude Sonnet (today `claude-sonnet-5-6`) instead of the session's model. README updated to match.
+
+## [2026-12-30]
+
 ### Added
 
 - `mise.toml` declaring the development environment (Node 22), with a `bootstrap` task that syntax-checks the changelog rollover script and validates every skill.

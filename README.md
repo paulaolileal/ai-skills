@@ -60,7 +60,7 @@ ai-skills/
 │   └── scripts/        # optional bundled scripts
 ├── scripts/
 │   └── validate-skills.mjs  # validates every SKILL.md frontmatter
-├── CLAUDE.md          # agent-facing rules for working in this repo (e.g. prompt-audit a skill before committing it)
+├── CLAUDE.md          # agent-facing rules for working in this repo (e.g. use `skill-creator` for a new skill or behavior change, prompt-audit a skill before committing it)
 ├── mise.toml           # development environment (tools and bootstrap check)
 ├── CHANGELOG.md
 └── README.md
