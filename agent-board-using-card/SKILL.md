@@ -67,7 +67,7 @@ reorder_backlog_cards({
 
 ### `prototypeFirst` — visual prototype gate
 
-Set this to `true` when the card requires a visual-only prototype (published via `publish_prototype`) approved by a human before real implementation starts. Never write "prototipar antes" / "needs a prototype first" inside `instructions` — that text doesn't gate anything; the field does.
+Set this to `true` when the card requires a visual-only prototype (published via `publish_prototype`) that the user approves in the card's session before real implementation starts. Never write "prototipar antes" / "needs a prototype first" inside `instructions` — that text doesn't gate anything; the field does.
 
 ```json
 create_card({

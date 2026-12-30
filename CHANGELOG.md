@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `agent-board-prototype-flow`, `agent-board-mcp-essentials` and `agent-board-using-card` skills: a prototype is approved only by the user's answer in the card's session — the card has no approval flag, completion doesn't check one, and the message that resumes a session for the review carries no verdict. Applies once the Agent Board web and runners are updated. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-using-card`, `agent-board-mcp-essentials`, `agent-board-automation-rules` and `skill-proposals` skills: chip names are always lowercase, and the reserved chips are `canceled` (formerly "Cancelado") and `external` (formerly "externo"). Requested via an Agent Board card from the Agent Board project.
 - `agent-board-mcp-essentials` skill: on a card with `decide_without_asking` the agent never calls `request_user_help` (the server refuses it) or uses a manual action to ask for a decision or help; it decides and records it, delivers what is possible and reports the rest in a comment and in `request_card_completion`. Requested via an Agent Board card from the Agent Board project.
 - `agent-board-using-card` and `agent-board-mcp-essentials` skills: a delivery package is published as a whole — no publish or deploy request while any of its cards is unfinished, validation without publishing, and no card planned around an earlier one being published. Guidance only. Requested via an Agent Board card from the Agent Board project.

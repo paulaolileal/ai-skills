@@ -52,7 +52,7 @@ Each card grants its agent any subset of four permissions: none is assisted, all
 | `auto_approve_commands` | A command template you propose with this card's `cardId` is approved on the spot, if the account may approve it. |
 | `move_to_deploy` | The runner moves the card to "deploy" after verifying its completion. |
 
-With `skip_plan_approval`, record the decisions you took without a human under "Decisões autônomas" as well. Prototype review, manual actions, push and publishing stay human under any combination. You can't change a card's permissions, and a card you create never gets more than yours (`executionPermissions` in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)).
+With `skip_plan_approval`, record the decisions you took without a human under "Decisões autônomas" as well. Prototype review (the user's answer in the session, see [`agent-board-prototype-flow`](../agent-board-prototype-flow/SKILL.md)), manual actions, push and publishing stay human under any combination. You can't change a card's permissions, and a card you create never gets more than yours (`executionPermissions` in [`agent-board-using-card`](../agent-board-using-card/SKILL.md)).
 
 ### With `decide_without_asking` → never ask the user for a decision or help
 
@@ -165,7 +165,7 @@ Once your work on the current card is done and committed, post the closing comme
 
 ## Declare how the turn ends → `request_card_completion` or `request_user_help`
 
-The runner expects a card session to say whether it finished; if a turn ends with neither declaration, it asks once. Both tools work only while the card is in "desenvolvimento". If they aren't in your tool list, the Agent Board deployment doesn't have them yet: post the closing comment and stop.
+The runner expects a card session to say whether it finished; if a turn ends with neither declaration, it asks once. The exception is a turn stopped after `publish_prototype` to wait for the user's review, which takes neither ([`agent-board-prototype-flow`](../agent-board-prototype-flow/SKILL.md)). Both tools work only while the card is in "desenvolvimento". If they aren't in your tool list, the Agent Board deployment doesn't have them yet: post the closing comment and stop.
 
 **Finished** → commit everything, then `request_card_completion(cardId, requirements)`, listing every requirement of the card:
 
@@ -182,9 +182,9 @@ Report `done` and `tested` as they really are; when something wasn't tested, say
 
 On a card of a package, finishing doesn't call for publishing: while other cards of it are short of "deploy"/"fim", don't ask for a publish or deploy in chat, a comment or `request_user_help`. Test without publishing, and record what can only be checked in production as not tested.
 
-The call only marks completion as "solicitada". After your turn ends, the runner requires a clean worktree, a new commit, no pending manual action, an approved prototype when the card has one, and the deploy column's "before" commands passing in your worktree. It then records "verificada" or "rejeitada".
+The call only marks completion as "solicitada". After your turn ends, the runner requires a clean worktree, a new commit, no pending manual action, and the deploy column's "before" commands passing in your worktree. It then records "verificada" or "rejeitada".
 
-- **Rejected**: a message starting with `[Agent Board]` lists the failures. Fix them, commit and call again. If the fix depends on the user (a manual action, a prototype review), call `request_user_help`; with `decide_without_asking`, fix what you can, say in a comment what depends on the user, and call `request_card_completion` again. After 3 rejected attempts the runner stops sending them back: the card stays in "desenvolvimento" with a comment until the user asks for an adjustment.
+- **Rejected**: a message starting with `[Agent Board]` lists the failures. Fix them, commit and call again. If the fix depends on the user (a manual action), call `request_user_help`; with `decide_without_asking`, fix what you can, say in a comment what depends on the user, and call `request_card_completion` again. After 3 rejected attempts the runner stops sending them back: the card stays in "desenvolvimento" with a comment until the user asks for an adjustment.
 - After a later commit or a new request from the user, the previous declaration is cleared: call it again when done.
 - A task that produced no commit stays "solicitada" for the user to close. Don't create a filler commit to get it verified.
 
