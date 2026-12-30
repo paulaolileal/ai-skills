@@ -56,7 +56,7 @@ real value yet. Treat it as **not existing** for any practical purpose: `resolve
 never resolves a pending secret, so it won't show up in a dev server or column action no matter
 how long you wait, and finding it in the list is not a green light to assume the integration is
 ready to use. If the card you're working on depends on that value, say so explicitly (a card
-comment or a manual action) instead of proceeding as if it were already set.
+comment, plus `request_user_help` or a manual action as described below) instead of proceeding as if it were already set.
 
 ## Storing a secret → project-local vs. shared across projects
 
@@ -132,7 +132,13 @@ propose_project_secret({
 })
 ```
 
-followed by:
+followed by pointing a human at the project's Secrets tab, with the tool that matches when the
+value is needed:
+
+- **To keep developing** (e.g. a preview that won't start without it) → `request_user_help`. On a
+  card with `decide_without_asking` it is refused: go on without the value and report what was left
+  out.
+- **Only after development is finished** (e.g. the published system reads it) → `add_manual_actions`:
 
 ```json
 add_manual_actions({
@@ -205,8 +211,8 @@ written.
 | --- | --- | --- |
 | Need a secret's value for something | Ask the runner to resolve it via a dev server preview/column action/approved command | Asking a human to paste it, or looking for an MCP tool that returns it (none exists) |
 | About to create a secret | `list_project_secrets`/`list_shared_secrets` first | Creating one under a slightly different name than an existing one |
-| I need a secret whose value I don't have/shouldn't ask for | `propose_project_secret` + `add_manual_actions` pointing at the Secrets tab | Guessing a value, or asking for the real value in chat |
-| `start_live_preview` returns `missing_secrets` | Same as above, per missing name | Guessing a value, or asking for the real value in chat |
+| I need a secret whose value I don't have/shouldn't ask for | `propose_project_secret`, then point at the Secrets tab: `request_user_help` if needed to keep developing, `add_manual_actions` if only needed afterwards | Guessing a value, or asking for the real value in chat |
+| `start_live_preview` returns `missing_secrets` | `propose_project_secret` per name, then `request_user_help` (with `decide_without_asking`, go on without the preview and report it) | Guessing a value, or asking for the real value in chat |
 | A listed secret has `isPending` set to true | Treat it as not existing yet; flag it if the current card depends on it | Assuming it's already usable by a dev server/column action |
 | Secret only matters for one project | `set_project_secret` | `set_shared_secret` for something that will never be reused |
 | Secret reused across several of your projects | `set_shared_secret` + `link_shared_secret_to_project` | Repeating `set_project_secret` with the same value in each project |
